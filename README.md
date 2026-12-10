@@ -65,6 +65,7 @@ npm run build:glossary
 npm run build:vendor        # nspell bundle
 npm run build:store         # Chrome Web Store / Edge ZIP
 npm run build:variants      # Firefox, Opera, Yandex ZIPs
+npm run build:source        # source ZIP for Firefox AMO review
 ```
 
 ## Disclaimer

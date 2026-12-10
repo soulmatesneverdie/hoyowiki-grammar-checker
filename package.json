@@ -27,6 +27,7 @@
     "build:rewards": ".venv\\Scripts\\python tools\\normalize_rewards.py && .venv\\Scripts\\python tools\\build_reward_caps.py",
     "build:vendor": "cd extension && npm install --silent && npm run build:vendor",
     "build:variants": "powershell -NoProfile -ExecutionPolicy Bypass -File ./_build_variants.ps1",
+    "build:source": "powershell -NoProfile -ExecutionPolicy Bypass -File ./_build_source.ps1",
     "build:store": "powershell -NoProfile -ExecutionPolicy Bypass -File ./_build_store.ps1",
     "check:data": "python tools/check_data_sync.py"
   },
