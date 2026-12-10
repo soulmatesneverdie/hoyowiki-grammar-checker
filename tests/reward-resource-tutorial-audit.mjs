@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { nodeRoutes } from "./helpers/node-article.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-tutorial-audit-"));
 const auditId = "tutorialaudit1";
 const entryId = "900202";
 
@@ -63,22 +56,7 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/audit/**", (route) =>
   route.fulfill({
@@ -114,38 +92,12 @@ await context.route("https://sg-act-public-api.hoyolab.com/hoyowiki/genshin/wapi
   });
 });
 
-const page = await context.newPage();
-const pageErrors = [];
-page.on("pageerror", (error) => pageErrors.push(error.message));
-await page.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await page.waitForTimeout(900);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(250);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForFunction(
-  () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
-  { timeout: 30000 }
-);
-await page.waitForTimeout(400);
-
-const rows = await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root").shadowRoot;
-  return [...root.querySelectorAll(".hwgc-rw-mod.audit")].map((card) => ({
-    title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-    score: card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.innerText || "",
-    counts: card.querySelector(".hwgc-rw-counts")?.innerText || "",
-    sections: [...card.querySelectorAll(".hwgc-rw-audit-section")].map((item) => item.innerText)
-  }));
-});
+const read = await context.readAudit(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`);
+const rows = read.cards.map((card) => ({
+  title: card.title,
+  score: String(card.points),
+  sections: card.sections.map((section) => `${section.title} ${section.points}`)
+}));
 console.log(JSON.stringify(rows, null, 2));
 
 const properties = rows.find((row) => row.title.includes("Подробности"));
@@ -155,7 +107,5 @@ assert.ok(
   properties.sections.some((section) => /Обучение/.test(section) && /30$/.test(section.trim())),
   `в разбивке обучения должно быть 30: ${properties.sections.join(" | ")}`
 );
-assert.deepEqual(pageErrors, [], `ошибки страницы: ${pageErrors.join("; ")}`);
 
-await context.close();
 console.log("resource tutorial audit OK");

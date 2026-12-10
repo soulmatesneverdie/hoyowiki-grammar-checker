@@ -1,13 +1,31 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension } from "./helpers/extension.mjs";
+import { routeLanguageTool } from "./helpers/languagetool.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-e2e-"));
-const screenshotPath = path.resolve(__dirname, "e2e-panel.png");
+const shellPage = (lang, heading) => `<!doctype html><html lang="${lang}"><head><title>Entry 7</title></head>
+<body>
+  <main class="genshin-entry-page">
+    <h1>${lang === "ru" ? "Тестовая статья" : "Test article"}</h1>
+    <h2>${heading}</h2>
+    <p>${lang === "ru" ? "Короткое описание без ошибок." : "A short description without errors."}</p>
+  </main>
+</body></html>`;
+
+const ibisPage = `<!doctype html><html lang="ru"><head><title>Царь ибисов</title></head>
+<body>
+  <main class="genshin-entry-page">
+    <h1>Царь ибисов</h1>
+    <p>Тот, которого в пустыне звали аль-Ахмар, правил своим народом мудро.</p>
+    <p>Его советником был Гударз, а Махайра хранила ворота храма.</p>
+    <p>Учёный Зандик собирал записи о Тоту, которые сохранили для сумерцев древние жрецы.</p>
+    <p>Говорят, что под песками в течении многих веков спала древняя драконица.</p>
+  </main>
+</body></html>`;
+
+const pages = {
+  "7:ru-ru": shellPage("ru", "Характеристики"),
+  "7:en-us": shellPage("en", "Attributes"),
+  "9037:ru-ru": ibisPage
+};
 
 function fail(message) {
   throw new Error(message);
@@ -18,34 +36,18 @@ function assert(condition, message) {
 }
 
 async function launch() {
-  const context = await chromium.launchPersistentContext(userDataDir, {
-    channel: "chromium",
-  headless: true,
-    viewport: { width: 1440, height: 1000 },
-    args: [
-      `--disable-extensions-except=${extensionPath}`,
-      `--load-extension=${extensionPath}`,
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--disable-features=Translate"
-    ]
-  });
-  let worker = context.serviceWorkers()[0];
-  if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-  await worker.evaluate(async () => {
-    await chrome.storage.sync.set({
+  const { context, worker } = await launchExtension({
+    name: "e2e",
+    settings: {
       autoCheck: false,
       grammar: true,
       spelling: true,
       terms: true,
       onlyAuthorText: false,
       includeTables: true,
-      language: "auto",
-      termEnglish: true,
-      termCasing: true,
-      termSlang: true,
-      ignoredWords: ""
-    });
+      language: "auto"
+    },
+    args: ["--disable-features=Translate"]
   });
   return { context, worker };
 }
@@ -70,7 +72,6 @@ async function runCheck(worker, page) {
     const panel = await page.evaluate(() => {
       const root = document.querySelector("#hwgc-root")?.shadowRoot;
       return {
-        status: root?.querySelector("[data-role='status']")?.textContent || "",
         banner: root?.querySelector("[data-role='banner']")?.textContent || "",
         issues: root?.querySelectorAll(".hwgc-issue").length || 0
       };
@@ -87,7 +88,7 @@ async function readCards(page) {
     const root = host && host.shadowRoot;
     if (!root) return [];
     return [...root.querySelectorAll(".hwgc-issue")].map((card) => ({
-      rule: card.querySelector(".hwgc-rule")?.textContent || "",
+      rule: card.getAttribute("data-rule") || "",
       message: card.querySelector(".hwgc-msg")?.textContent || "",
       context: card.querySelector(".hwgc-ctx")?.textContent || ""
     }));
@@ -112,11 +113,33 @@ async function loadArticle(page, url, waitText) {
 }
 
 const { context, worker } = await launch();
+await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) => {
+  const url = new URL(route.request().url());
+  const id = (url.pathname.match(/\/entry\/(\d+)/) || [])[1];
+  const body = pages[`${id}:${url.searchParams.get("lang")}`];
+  return body
+    ? route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body })
+    : route.fulfill({ status: 404, body: "" });
+});
+await context.route("https://sg-act-public-api.hoyolab.com/**", (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ retcode: 0, message: "OK", data: {} })
+  })
+);
+await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ retcode: 0, message: "OK", data: { user_info: { uid: "" } } })
+  })
+);
+const languageToolTexts = await routeLanguageTool(context);
 const page = await context.newPage();
 page.on("pageerror", (error) => console.log("PAGE ERROR", error.message));
 
 try {
-  // ---------------------------------------------------------------- RU
   await loadArticle(page, "https://wiki.hoyolab.com/pc/genshin/entry/7?lang=ru-ru", "Характеристики");
   await page.evaluate(() => {
     const root = document.querySelector(".genshin-entry-page");
@@ -180,11 +203,6 @@ try {
     typoCards[0].context.includes("Аль-Ахмар"),
     `Проверка руби должна сохранить чтение: ${typoCards[0].context}`
   );
-  fs.writeFileSync(
-    path.resolve(__dirname, "e2e-ru.json"),
-    JSON.stringify(ruCards, null, 2),
-    "utf8"
-  );
 
   assert(findCard(ruCards, "HUNSPELL", "ашибка"), "RU: не найдена опечатка «ашибка»");
   assert(
@@ -204,8 +222,8 @@ try {
     "RU: не найдено оформление «Ранг Приключений»"
   );
   assert(
-    findCard(ruCards, "TERM_SLANG", "примогемы"),
-    "RU: не найдено разговорное «примогемы»"
+    findCard(ruCards, "HUNSPELL", "примогемы"),
+    "RU: орфография не нашла «примогемы»"
   );
   assert(
     !ruCards.some(
@@ -228,7 +246,6 @@ try {
     "RU: ошибка «... вместо …» не отфильтрована"
   );
   console.log("RU checks passed:", ruCards.length, "issues");
-  await page.screenshot({ path: screenshotPath });
 
   await page.locator("#hwgc-root .hwgc-issue").first().click();
   await page.waitForTimeout(900);
@@ -257,7 +274,6 @@ try {
   assert(activeCard, "RU: карточка ошибки не отмечена как активная");
   const selectionText = await page.evaluate(() => window.getSelection().toString());
   console.log("RU focus/highlight passed:", selectionText.trim().slice(0, 80) || "CSS highlight");
-  await page.screenshot({ path: path.resolve(__dirname, "e2e-focus.png") });
 
   const spellingCard = page
     .locator("#hwgc-root .hwgc-issue")
@@ -269,7 +285,7 @@ try {
       const root = document.querySelector("#hwgc-root")?.shadowRoot;
       if (!root) return false;
       return ![...root.querySelectorAll(".hwgc-issue")].some((card) => {
-        const rule = card.querySelector(".hwgc-rule")?.textContent || "";
+        const rule = card.getAttribute("data-rule") || "";
         const message = card.querySelector(".hwgc-msg")?.textContent || "";
         return rule === "HUNSPELL" && message.includes("ашибка");
       });
@@ -285,7 +301,6 @@ try {
   );
   console.log("Personal dictionary passed");
 
-  // ---------------------------------------------------------------- EN
   const page2 = await context.newPage();
   await loadArticle(page2, "https://wiki.hoyolab.com/pc/genshin/entry/7?lang=en-us", "Attributes");
   await page2.evaluate(() => {
@@ -302,11 +317,6 @@ try {
   });
   await runCheck(worker, page2);
   const enCards = await readCards(page2);
-  fs.writeFileSync(
-    path.resolve(__dirname, "e2e-en.json"),
-    JSON.stringify(enCards, null, 2),
-    "utf8"
-  );
   assert(
     enCards.some(
       (c) =>
@@ -336,7 +346,6 @@ try {
   );
   console.log("EN checks passed:", enCards.length, "issues");
 
-  // ---------------------------------------------------------------- 9037
   const page3 = await context.newPage();
   await loadArticle(
     page3,
@@ -356,6 +365,7 @@ try {
   }
   console.log("Article 9037 checks passed:", cards9037.length, "issues");
 
+  assert(languageToolTexts.length > 0, "LanguageTool не вызывался");
   console.log("E2E OK");
 } finally {
   await context.close();

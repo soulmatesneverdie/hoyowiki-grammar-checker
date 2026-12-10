@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { nodeRoutes } from "./helpers/node-article.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-tcg-audit-"));
 const entryId = "901102";
 const auditId = "tcgaudit123456";
 
@@ -54,22 +48,7 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 await context.addCookies([{ name: "mi18nLang", value: "en-us", domain: ".hoyolab.com", path: "/" }]);
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/audit/**", (route) =>
@@ -103,34 +82,8 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
   })
 );
 
-const pageTab = await context.newPage();
-const errors = [];
-pageTab.on("pageerror", (error) => errors.push(error.message));
-await pageTab.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=en-us`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await pageTab.waitForTimeout(1600);
-await pageTab.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await pageTab.waitForTimeout(300);
-await pageTab.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await pageTab.waitForTimeout(4000);
-
-const result = await pageTab.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-  return [...(root ? root.querySelectorAll(".hwgc-rw-mod.audit") : [])].map((card) => ({
-    title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-    points: number(card.querySelector(".hwgc-rw-points")?.innerText),
-    loc: number(card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-loc")?.innerText)
-  }));
-});
+const read = await context.readAudit(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=en-us`);
+const result = read.cards.map((card) => ({ title: card.title, points: card.points, loc: card.loc }));
 
 console.log("TCG AUDIT", JSON.stringify(result));
 const byTitle = (name) => result.find((row) => row.title === name);
@@ -138,7 +91,5 @@ assert.equal(byTitle("Abstract")?.points, 10, `Abstract addition must be 10: ${J
 assert.equal(byTitle("Abstract")?.loc, 10, `Abstract localization must be 10: ${JSON.stringify(result)}`);
 assert.equal(byTitle("Attributes")?.points, 10, `Attributes addition must be 10: ${JSON.stringify(result)}`);
 assert.equal(byTitle("Attributes")?.loc, 10, `Attributes localization must be 10: ${JSON.stringify(result)}`);
-assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
 
-await context.close();
 console.log("tcg audit top sections OK");

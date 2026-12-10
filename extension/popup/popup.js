@@ -12,7 +12,6 @@ function hwgcWarn(label, error) {
   try {
     console.debug("HWGC popup: " + label, error);
   } catch (_) {
-    /* console may be unavailable */
   }
 }
 
@@ -45,11 +44,10 @@ window.addEventListener("error", (event) => {
 let activeTabId = null;
 let supported = false;
 
-function setStatus(title, sub, kind) {
+function setStatus(title, kind) {
   const box = $("status");
   box.className = `status${kind ? ` ${kind}` : ""}`;
   $("statusTitle").textContent = title;
-  $("statusSub").textContent = sub || "";
 }
 
 function fillControls(settings) {
@@ -63,7 +61,7 @@ function fillControls(settings) {
 function sendToTab(message) {
   return new Promise((resolve, reject) => {
     if (!activeTabId) {
-      reject(new Error("Нет активной вкладки"));
+      reject(new Error(tr("Нет активной вкладки", "No active tab")));
       return;
     }
     chrome.tabs.sendMessage(activeTabId, message, (response) => {
@@ -79,14 +77,12 @@ async function ensureContentScript() {
     return await sendToTab({ type: "GET_STATUS" });
   } catch (firstError) {
     if (!activeTabId) throw firstError;
-    // Tab may have been opened before the extension was installed/reloaded.
     try {
       await chrome.scripting.insertCSS({
         target: { tabId: activeTabId },
         files: ["content/content.css"]
       });
     } catch (_) {
-      /* CSS may already be present */
     }
     await chrome.scripting.executeScript({
       target: { tabId: activeTabId },
@@ -102,47 +98,22 @@ async function refreshStatus() {
   try {
     const status = await ensureContentScript();
     if (!status || !status.ok) {
-      setStatus("Нет ответа от страницы", "Обновите вкладку HoYoWiki/Google Docs и попробуйте снова.", "warn");
+      setStatus(tr("Нет ответа от страницы: обновите вкладку", "The page does not answer: reload the tab"), "warn");
       return;
     }
     if (status.running) {
-      setStatus("Идёт проверка…", "Подождите несколько секунд.", "");
+      setStatus(tr("Идёт проверка…", "Checking…"), "");
       return;
     }
-    const isDocs = status.pageKind === "gdocs";
     if (!status.hasResult) {
-      setStatus(
-        isDocs ? "Документ готов к проверке" : "Статья готова к проверке",
-        isDocs
-          ? "Нажмите «Проверить документ» — текст будет получен из Google Docs."
-          : "Нажмите «Проверить статью» или используйте Alt+Shift+G.",
-        ""
-      );
+      setStatus(tr("Готово к проверке", "Ready to check"), "");
       return;
     }
-    const severity = status.severity || { error: 0, warning: 0, info: 0 };
-    $("stats").hidden = false;
-    $("statErrors").textContent = severity.error || 0;
-    $("statWarnings").textContent = severity.warning || 0;
-    $("statInfo").textContent = severity.info || 0;
-
-    if (status.error) {
-      setStatus("Проверка завершена с замечанием", status.error, "warn");
-    } else if (status.issues === 0) {
-      setStatus("Проблем не найдено", "Грамматика, орфография и термины в порядке.", "ok");
-    } else {
-      setStatus(
-        `Найдено проблем: ${status.issues}`,
-        `Грамматика: ${status.grammar} · Термины: ${status.terms} · Орфография: ${status.spelling}`,
-        "warn"
-      );
-    }
+    if (status.error) setStatus(status.error, "warn");
+    else if (status.issues === 0) setStatus(tr("Проблем не найдено", "No issues found"), "ok");
+    else setStatus(`${tr("Найдено проблем", "Issues found")}: ${status.issues}`, "warn");
   } catch (error) {
-    setStatus(
-      "Скрипт проверки не загружен",
-      "Обновите вкладку HoYoWiki (F5) или перезагрузите расширение.",
-      "warn"
-    );
+    setStatus(tr("Обновите вкладку (F5) или перезагрузите расширение", "Reload the tab (F5) or the extension"), "warn");
   }
 }
 
@@ -151,7 +122,6 @@ async function saveSetting(key, value) {
   try {
     await sendToTab({ type: "SETTINGS_CHANGED" });
   } catch (_) {
-    /* the page may not have the content script yet */
   }
 }
 
@@ -166,24 +136,17 @@ async function init() {
   const isDocs = /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\//.test(url);
   supported = isWiki || isDocs;
 
-  const heading = document.querySelector(".head-text h1");
-  if (heading) {
-    heading.textContent = isDocs ? "Google Docs Проверка" : "HoYoWiki Проверка";
-  }
-  $("checkBtn").textContent = isDocs ? "Проверить документ" : "Проверить статью";
+  const heading = document.querySelector(".head h1");
+  if (heading) heading.textContent = isDocs ? "Google Docs Check" : "HoYoWiki Reward Check";
+  $("checkBtn").textContent = isDocs ? tr("Проверить документ", "Check document") : tr("Проверить статью", "Check entry");
   $("rewardBtn").hidden = !isWiki;
   const autoRow = $("autoCheck").closest(".switch-row");
   if (autoRow) autoRow.hidden = isDocs;
 
   if (!supported) {
-    setStatus(
-      "Откройте HoYoWiki или Google Docs",
-      "Расширение работает на wiki.hoyolab.com и в редакторе Google Docs.",
-      "warn"
-    );
+    setStatus(tr("Откройте HoYoWiki или Google Docs", "Open HoYoWiki or Google Docs"), "warn");
     $("checkBtn").disabled = true;
     $("rewardBtn").disabled = true;
-    $("stats").hidden = true;
     return;
   }
 
@@ -193,32 +156,31 @@ async function init() {
 $("checkBtn").addEventListener("click", async () => {
   if (!supported) return;
   $("checkBtn").disabled = true;
-  setStatus("Запускаю проверку…", "Панель результатов откроется на странице.", "");
+  setStatus(tr("Запускаю проверку…", "Starting the check…"), "");
   try {
     await ensureContentScript();
     await sendToTab({ type: "RUN_CHECK", openPanel: true });
     window.close();
   } catch (error) {
     $("checkBtn").disabled = false;
-    setStatus("Не удалось запустить", "Обновите вкладку HoYoWiki и повторите.", "err");
+    setStatus(tr("Не удалось запустить: обновите вкладку", "Could not start: reload the tab"), "err");
   }
 });
 
 $("rewardBtn").addEventListener("click", async () => {
   if (!supported) return;
   $("rewardBtn").disabled = true;
-  setStatus("Открываю оценку награды…", "Расчёт появится на странице статьи.", "");
+  setStatus(tr("Открываю награду…", "Opening the reward…"), "");
   try {
     await sendToTab({ type: "SHOW_REWARD" });
     window.close();
   } catch (error) {
     $("rewardBtn").disabled = false;
-    setStatus("Не удалось открыть", "Обновите вкладку HoYoWiki и повторите.", "err");
+    setStatus(tr("Не удалось открыть: обновите вкладку", "Could not open: reload the tab"), "err");
   }
 });
 
 $("optionsBtn").addEventListener("click", () => chrome.runtime.openOptionsPage());
-$("optionsLink").addEventListener("click", () => chrome.runtime.openOptionsPage());
 
 $("language").addEventListener(
   "change",
@@ -231,7 +193,7 @@ for (const key of ["grammar", "spelling", "terms", "autoCheck"]) {
       saveSetting(key, event.target.checked)
         .then(() => {
           if (key === "autoCheck" && event.target.checked) {
-            setStatus("Автопроверка включена", "Статья будет проверяться после загрузки.", "ok");
+            setStatus(tr("Автопроверка включена", "Check on open is on"), "ok");
           }
         })
         .catch((error) => hwgcWarn("setting", error));
@@ -258,5 +220,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 init().catch((error) => {
-  setStatus("Ошибка расширения", error.message, "err");
+  setStatus(`${tr("Ошибка расширения", "Extension error")}: ${error.message}`, "err");
 });

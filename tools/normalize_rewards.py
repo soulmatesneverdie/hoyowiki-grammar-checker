@@ -1,19 +1,8 @@
-"""Normalise Rewards.xlsx rules (sheet 2.2) for the browser extension.
-
-Input:  data/rewards/rewards_rules.json
-Output: extension/data/rewards_rules_normalized.json
-
-The source sheet stores every amount as free-form text ("20/Section",
-"50 per weapon", "150-500", "50/100/150/200 (depending on the amount: ...)").
-This script turns those strings into machine-readable variants, ranges and
-tiers, while keeping the original text for the report.
-"""
-
 from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -56,10 +45,6 @@ def token_set(value: str) -> set[str]:
     return {token for token in normalise_name(value).split() if token not in stop}
 
 
-# --------------------------------------------------------------------------- #
-# Amount parsing
-# --------------------------------------------------------------------------- #
-
 NUMBER = r"\d+(?:\.\d+)?"
 SLASH_SEQUENCE = re.compile(rf"({NUMBER}(?:\s*/\s*{NUMBER})+)")
 RANGE = re.compile(rf"({NUMBER})\s*-\s*({NUMBER})")
@@ -80,9 +65,10 @@ UNIT_RULES: list[tuple[str, str]] = [
     (r"each\s+introduction|per\s+introduction", "introduction"),
     (r"per\s+relationship", "relationship"),
     (r"per\s+mention", "mention"),
-    (r"per\s+quest", "quest"),
+    (r"per\s+quest|/\s*quest", "quest"),
+    (r"per\s+tutorial|/\s*tutorial", "tutorial"),
     (r"per\s+achievement", "achievement"),
-    (r"per\s+table", "table"),
+    (r"per\s+table|/\s*table", "table"),
     (r"per\s+row", "row"),
     (r"per\s+step", "step"),
     (r"per\s+adoption", "adoption"),
@@ -102,7 +88,6 @@ def detect_unit(text: str) -> str:
 
 
 def parse_thresholds(text: str) -> list[dict[str, float | None]]:
-    """Extract the "1-2/3-4/5-6/7-8" part from a tier description."""
     match = re.search(r"\(([^()]*)\)", text)
     if not match:
         return []
@@ -155,7 +140,6 @@ def parse_reward(raw: str) -> dict[str, Any]:
 
     thresholds = parse_thresholds(text)
 
-    # "50 per media info (...)/20 (just a link)" has two units, not tiers.
     variants: list[dict[str, Any]] = []
     media_match = re.search(
         rf"({NUMBER})\s*per\s*media\s*info.*?/\s*({NUMBER})\s*\(?\s*just\s*a\s*links?",
@@ -177,7 +161,6 @@ def parse_reward(raw: str) -> dict[str, Any]:
             "note": "; ".join(note_parts),
         }
 
-    # "300 for writer\n200 for Mod" — keep the writer amount and note the role split.
     role_match = re.search(rf"({NUMBER})\s*for\s*writer.*?({NUMBER})\s*for\s*mod", text, re.IGNORECASE | re.DOTALL)
     if role_match:
         writer = float(role_match.group(1)) * multiplier
@@ -193,7 +176,6 @@ def parse_reward(raw: str) -> dict[str, Any]:
 
     unit = detect_unit(text)
 
-    # Ranges such as "150-500", "10-30/Module", "30-140".
     range_match = RANGE.search(text)
     if range_match and not tiers:
         low = float(range_match.group(1)) * multiplier
@@ -206,7 +188,6 @@ def parse_reward(raw: str) -> dict[str, Any]:
             "note": "; ".join(note_parts),
         }
 
-    # Slash tiers such as "50/100/150/200".
     if tiers:
         scaled = [value * multiplier for value in tiers]
         if len(thresholds) != len(scaled):
@@ -222,7 +203,6 @@ def parse_reward(raw: str) -> dict[str, Any]:
             "note": note,
         }
 
-    # A plain number (possibly with trailing text).
     number_match = re.search(NUMBER, text)
     if number_match:
         amount = float(number_match.group(0)) * multiplier
@@ -243,12 +223,43 @@ def parse_reward(raw: str) -> dict[str, Any]:
     }
 
 
+def slug(value: str) -> str:
+    text = re.sub(r"\([^)]*\)?", " ", clean(value))
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    text = text.lower().replace("'", "")
+    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+
+
+def stable_id(version: str, categories: list[str], subcategories: list[str], sections: list[str]) -> str:
+    subs = [slug(item) for item in subcategories if slug(item)]
+    if not subs:
+        subs = [slug(item) for item in categories if slug(item)] or ["general"]
+    if len(subs) > 3:
+        cat = slug(categories[0]) if categories and slug(categories[0]) else subs[0]
+        sub_part = f"{cat}-group"
+    else:
+        sub_part = "+".join(subs)
+    sec_part = "+".join(filter(None, (slug(item) for item in sections))) or "general"
+    return f"{version}/{sub_part}/{sec_part}"
+
+
+def inherit_unit(reward: dict[str, Any], localization: dict[str, Any]) -> dict[str, Any]:
+    units = {variant["unit"] for variant in reward.get("variants", [])}
+    if len(units) != 1 or units == {"flat"}:
+        return localization
+    if not re.fullmatch(r"\d+(\.\d+)?", localization.get("raw", "").strip()):
+        return localization
+    unit = next(iter(units))
+    for variant in localization.get("variants", []):
+        if variant["unit"] == "flat":
+            variant["unit"] = unit
+    return localization
+
+
 def split_sections(value: str) -> list[str]:
     parts = split_multi(value)
     out: list[str] = []
     for part in parts:
-        # "Properties (...)/Tutorials" is two sections; but keep
-        # "Formulas/Combat Basis Factor Tables" together.
         match = re.match(r"^(.*\))\s*/\s*(.+)$", part)
         if match:
             out.append(match.group(1).strip())
@@ -271,9 +282,10 @@ def main() -> None:
             sections = split_sections(rule.get("section", "")) or [""]
             reward = parse_reward(rule.get("reward", ""))
             localization = parse_reward(rule.get("localization", ""))
+            localization = inherit_unit(reward, localization)
             rules.append(
                 {
-                    "id": f"2.2-r{rule['row']}",
+                    "id": stable_id("2.2", categories, subcategories, sections),
                     "row": rule["row"],
                     "table": kind,
                     "heading": table.get("heading", ""),
@@ -286,6 +298,83 @@ def main() -> None:
                     "localization": localization if localization["variants"] or localization["tiers"] else None,
                 }
             )
+            if rule.get("comments"):
+                rules[-1]["comments"] = rule["comments"]
+
+    counts: dict[str, int] = {}
+    for rule in rules:
+        counts[rule["id"]] = counts.get(rule["id"], 0) + 1
+    seen: set[str] = set()
+    for rule in rules:
+        if counts[rule["id"]] > 1:
+            candidate = f"{rule['id']}@{rule['table']}"
+            n = 2
+            while candidate in seen:
+                candidate = f"{rule['id']}@{rule['table']}-{n}"
+                n += 1
+            print(f"id collision: {rule['id']} (row {rule['row']}) -> {candidate}")
+            rule["id"] = candidate
+        seen.add(rule["id"])
+
+    localization_tiers = {
+        "2.2/offering/properties": [70.0, 100.0, 140.0],
+        "2.2/character-archive/artifact-recommendations-2-2-set": [30.0, 70.0, 100.0, 140.0],
+    }
+    for rule in rules:
+        tiers = localization_tiers.get(rule["id"])
+        if not tiers:
+            continue
+        if len(tiers) != len(rule["reward"]["tiers"]):
+            raise SystemExit(f"{rule['id']}: localization tiers do not match reward tiers")
+        rule["localization"] = {
+            "raw": "/".join(f"{value:g}" for value in tiers),
+            "variants": [],
+            "tiers": tiers,
+            "thresholds": rule["reward"]["thresholds"],
+            "note": "owner decision",
+        }
+
+    rates = {
+        "2.2/character-archive/team-recommendations": (20.0, 10.0),
+    }
+    for rule in rules:
+        rate = rates.get(rule["id"])
+        if not rate:
+            continue
+        for side, value in zip(("reward", "localization"), rate):
+            for variant in rule[side]["variants"]:
+                variant["min"] = variant["max"] = value
+            rule[side]["raw"] = f"{value:g} per {rule[side]['variants'][0]['unit']}"
+            rule[side]["note"] = "owner decision"
+
+    def owner_rule(rule_id: str, categories: list[str], subcategories: list[str], section: str,
+                   reward: float, localization: float, unit: str = "flat") -> dict[str, Any]:
+        def amount(value: float) -> dict[str, Any]:
+            return {
+                "raw": f"{value:g}",
+                "variants": [{"unit": unit, "min": value, "max": value, "note": ""}],
+                "tiers": [],
+                "thresholds": [],
+                "note": "owner decision",
+            }
+        return {
+            "id": rule_id,
+            "row": None,
+            "table": "featured",
+            "heading": "Owner decision (not in the sheet)",
+            "categories": categories,
+            "subcategories": subcategories,
+            "sections": [section],
+            "sectionNorm": [normalise_name(section)],
+            "sectionTokens": [sorted(token_set(section))],
+            "reward": amount(reward),
+            "localization": amount(localization),
+        }
+
+    rules.append(owner_rule(
+        "2.2/character-archive/teammate-recommendations",
+        ["Characters"], ["Character Archive"], "Teammate Recommendations", 100.0, 70.0,
+    ))
 
     menus: dict[str, list[list[str]]] = {
         "Character Archive": [["Characters", "Character Archive"]],
@@ -319,16 +408,21 @@ def main() -> None:
         "Echo": [["Dressing", "Echoes"]],
         "Music Scores": [["Dressing", "Music Scores"]],
         "Character Outfits": [["Dressing", "Costumes"]],
+        "Enemy and Monster Cards": [["Genius Invokation TCG", "Enemy Cards"]],
+        "Story Quests": [["Quests", "Quests"]],
+        "Commission Quests": [["Quests", "Quests"]],
+        "Tribal Chronicles": [["Quests", "Quests"]],
+        "Selenic Chronicles": [["Quests", "Quests"]],
+        "Secret Tsarist Assignment": [["Quests", "Quests"]],
         "Domain": [],
         "Firearm": [],
         "Prime Ice Construct Appearance": [],
-        "Secret Tsarist Assignment": [],
     }
 
     payload = {
         "version": "2.2",
         "source": source.get("path", ""),
-        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "generated_by": "tools/normalize_rewards.py (do not edit by hand)",
         "menus": menus,
         "rules": rules,
     }

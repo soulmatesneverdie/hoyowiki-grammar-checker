@@ -1,0 +1,70 @@
+{
+ "entry": "7742-en-us",
+ "rows": [
+  {
+   "module": "Attributes",
+   "included": true,
+   "name": "Attributes",
+   "ruleId": "edit-attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Anthology Chapter",
+   "included": true,
+   "name": "Quest Information",
+   "ruleId": "tt-info",
+   "qty": 3,
+   "min": 150,
+   "max": 150,
+   "locMin": 90,
+   "locMax": 90
+  },
+  {
+   "module": "Anthology Chapter",
+   "included": true,
+   "name": "Location",
+   "ruleId": "tt-location",
+   "qty": 3,
+   "min": 60,
+   "max": 60,
+   "locMin": 30,
+   "locMax": 30
+  },
+  {
+   "module": "Anthology Chapter",
+   "included": true,
+   "name": "Chronicle Log",
+   "ruleId": "tt-chronicle",
+   "qty": 3,
+   "min": 60,
+   "max": 60,
+   "locMin": 60,
+   "locMax": 60
+  },
+  {
+   "module": "Anthology Chapter",
+   "included": true,
+   "name": "Dialogue (check list)",
+   "ruleId": "checklist-dialogue",
+   "qty": 1,
+   "min": 120,
+   "max": 120,
+   "locMin": 120,
+   "locMax": 120
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 400,
+   "max": 400
+  },
+  "loc": {
+   "min": 310,
+   "max": 310
+  }
+ }
+}

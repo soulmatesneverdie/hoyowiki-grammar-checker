@@ -15,13 +15,6 @@ dist/
 *.pem
 *.key
 
-# Test artifacts (documentation screenshots live in docs/images)
-tests/*.png
-tests/*-result.json
-tests/e2e-ru.json
-tests/e2e-en.json
-tests/golden/fixtures/
-tests/probe-result.json
 *.log
 
 # OS / editor files
@@ -34,3 +27,4 @@ desktop.ini
 # Local secrets
 .env
 .env.*
+.tmp/

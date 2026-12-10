@@ -1,14 +1,3 @@
-"""Verify that the shipped data parts match data-src.
-
-The extension ships split copies of the glossary and the Russian word list.
-If someone edits data-src and forgets to run tools/split_large_data.py, the
-extension silently keeps the old data.  This script compares the parts.
-
-Run from the repository root:
-
-    python tools/check_data_sync.py
-"""
-
 from __future__ import annotations
 
 import json
@@ -46,7 +35,6 @@ def check_glossary() -> None:
         {
             "meta": data.get("meta") or {},
             "terms": data.get("terms") or [],
-            "slang": data.get("slang") or [],
             "names": halves[0],
         },
         {"names": halves[1]},

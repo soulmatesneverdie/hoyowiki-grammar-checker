@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-resources-"));
+import { nodeRoutes, panelRows } from "./helpers/node-article.mjs";
 
 const simpleTable = (rows = 1, cells = 2) =>
   `<table><tbody>${Array.from({ length: rows }, (_, index) =>
@@ -64,14 +57,14 @@ const resourceRulesHtml = `
   <h2>Другие способы получения</h2>${simpleTable(2, 2)}
   <h2>Покупка у торговцев</h2>
     <table><tbody>
-      <tr><th>????????</th><th>??????????</th></tr>
+      <tr><th>Название</th><th>Количество</th></tr>
       <tr><td>Первый</td><td>1</td></tr>
       <tr><td>Второй</td><td>2</td></tr>
       <tr><td>Третий</td><td>3</td></tr>
     </tbody></table>
   <h2>Преобразование</h2>
     <table><tbody>
-      <tr><th>????????</th><th>??????</th></tr>
+      <tr><th>Название</th><th>Рецепт</th></tr>
       <tr><td>Первый</td><td>Рецепт 1</td></tr>
       <tr><td>Второй</td><td>Рецепт 2</td></tr>
     </tbody></table>
@@ -107,14 +100,14 @@ const splitEventHtml = `
 const specialCurrencyHtml = `
   <h2>Награды</h2>
   <table><tbody>
-    <tr><th>???????</th><th>??????????</th></tr>
+    <tr><th>Предмет</th><th>Количество</th></tr>
     <tr><td>1</td><td>1</td></tr>
     <tr><td>2</td><td>1</td></tr>
     <tr><td>3</td><td>1</td></tr>
   </tbody></table>
   <h2>Сокровищница мириад мелодий</h2>
   <table><tbody>
-    <tr><th>????</th><th>?????????</th></tr>
+    <tr><th>Лоты</th><th>Стоимость</th></tr>
     <tr><td>1</td><td>1</td></tr>
     <tr><td>2</td><td>1</td></tr>
   </tbody></table>
@@ -150,22 +143,7 @@ const entries = {
   "903206": entryWith("903206", "4233", fireworkHtml)
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 await context.addCookies([{ name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }]);
 await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) => {
   const id = new URL(route.request().url()).pathname.split("/").pop();
@@ -212,38 +190,7 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
 );
 
 async function readReward(id) {
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${id}?lang=ru-ru`, {
-    waitUntil: "domcontentloaded",
-    timeout: 60000
-  });
-  await page.waitForTimeout(1800);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(400);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForTimeout(3000);
-  const result = await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-    return {
-      rows: [...root.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-        name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-        qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-        points: number(row.querySelector(".hwgc-rw-points")?.innerText),
-        loc: number(row.querySelector(".hwgc-rw-loc")?.innerText)
-      }))
-    };
-  });
-  await page.close();
-  assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
+  const result = panelRows(await context.read(`https://wiki.hoyolab.com/pc/genshin/entry/${id}?lang=ru-ru`));
   return result;
 }
 
@@ -253,12 +200,14 @@ const rules = await readReward("903201");
 console.log("RESOURCE RULES", JSON.stringify(rules));
 assert.equal(row(rules, "Forging")?.qty, "4", `four forging tables: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Forging")?.points, 80, `4 forging tables × 20: ${JSON.stringify(rules.rows)}`);
+assert.equal(row(rules, "Forging")?.loc, 40, `4 forging tables × 10: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Purchases")?.points, 30, `3 merchant rows × 10: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Purchases")?.loc, 15, `3 merchant rows × 5: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Other Ways")?.points, 40, `4 other-way cells × 10: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Transmutation")?.points, 20, `2 transmutation rows × 10: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Location")?.points, 20, `location with image: ${JSON.stringify(rules.rows)}`);
-assert.equal(row(rules, "Tutorials")?.points, 20, `tutorial per table: ${JSON.stringify(rules.rows)}`);
+assert.equal(row(rules, "Tutorials")?.points, 40, `4 tutorial rows × 10: ${JSON.stringify(rules.rows)}`);
+assert.equal(row(rules, "Tutorials")?.loc, 40, `4 tutorial rows × 10: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Events")?.points, 50, `awakening event 50: ${JSON.stringify(rules.rows)}`);
 assert.equal(row(rules, "Exploration Potential")?.points, 50, `exploration 50: ${JSON.stringify(rules.rows)}`);
 
@@ -276,9 +225,9 @@ assert.equal(row(splitEvent, "Events")?.points, 100, `one event 100: ${JSON.stri
 
 const currency = await readReward("903204");
 console.log("RESOURCE CURRENCY", JSON.stringify(currency));
-assert.equal(row(currency, "Rewards")?.qty, "3", `3 reward rows: ${JSON.stringify(currency.rows)}`);
-assert.equal(row(currency, "Rewards")?.loc, 30, `3 reward rows × 10 localization: ${JSON.stringify(currency.rows)}`);
-const rewardRows = currency.rows.filter((item) => item.name === "Rewards");
+assert.equal(row(currency, "Награды")?.qty, "3", `3 reward rows: ${JSON.stringify(currency.rows)}`);
+assert.equal(row(currency, "Награды")?.loc, 30, `3 reward rows × 10 localization: ${JSON.stringify(currency.rows)}`);
+const rewardRows = currency.rows.filter((item) => /^(Награды|Сокровищница)/.test(item.name));
 assert.equal(rewardRows.reduce((sum, item) => sum + item.points, 0), 50, `3+2 reward rows: ${JSON.stringify(currency.rows)}`);
 assert.equal(rewardRows.reduce((sum, item) => sum + item.loc, 0), 50, `3+2 reward rows loc: ${JSON.stringify(currency.rows)}`);
 
@@ -309,5 +258,4 @@ assert.ok(
   `firework is not an event: ${JSON.stringify(firework.rows)}`
 );
 
-await context.close();
 console.log("resource rewards OK");

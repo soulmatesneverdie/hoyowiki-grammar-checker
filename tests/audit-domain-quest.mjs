@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-domain-quest-"));
 const entryId = "10920";
 const auditId = "auditdomainquest1";
 
@@ -57,21 +51,9 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "domain-quest",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 await context.addCookies([
   { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
@@ -114,16 +96,7 @@ await pageTab.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_l
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await pageTab.waitForTimeout(1400);
-await pageTab.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await pageTab.waitForTimeout(300);
-await pageTab.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
+await openRewardPanel(pageTab);
 await pageTab.waitForFunction(
   () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
   { timeout: 30000 }
@@ -132,19 +105,21 @@ await pageTab.waitForTimeout(800);
 
 const result = await pageTab.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
-  const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
+  const number = (value) => Number(value) || 0;
   const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((node) => ({
     cls: node.className,
-    value: number(node.innerText)
+    value: number(node.getAttribute("data-rw-min"))
   }));
   const card = root.querySelector(".hwgc-rw-mod.audit");
   return {
     original: (totals.find((t) => !/\bloc\b/.test(t.cls)) || {}).value || 0,
-    button: root.querySelector("[data-rw-action='audit-refresh']")?.innerText || "",
+    toolbar: [...root.querySelectorAll("[data-rw='controls'] [data-rw-action]")].map((node) =>
+      node.getAttribute("data-rw-action")
+    ),
     card: card
       ? {
           title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-          points: number(card.querySelector(".hwgc-rw-points")?.innerText),
+          points: number(card.querySelector(".hwgc-rw-points")?.getAttribute("data-rw-score")),
           sections: [...card.querySelectorAll(".hwgc-rw-audit-section")].map((row) => ({
             title: row.querySelector("span")?.innerText || "",
             points: number(row.querySelector("b")?.innerText)
@@ -162,7 +137,7 @@ assert.ok(
 );
 assert.equal(result.card?.points, 20, `награда модуля должна быть 20: ${result.card?.points}`);
 assert.equal(result.original, 20, `общая награда должна быть 20, а не 0: ${result.original}`);
-assert.match(result.button, /Обновить/, `кнопка должна называться «Обновить»: ${result.button}`);
+assert.deepEqual(result.toolbar, ["baseline"], `лишние кнопки на панели: ${result.toolbar}`);
 assert.deepEqual(errors, [], `ошибки страницы: ${errors.join("; ")}`);
 
 await context.close();

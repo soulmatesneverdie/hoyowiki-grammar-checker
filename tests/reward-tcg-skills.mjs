@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { nodeRoutes } from "./helpers/node-article.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-tcg-skills-"));
 const entryId = "901101";
 
 const skills = Array.from({ length: 7 }, (_, index) => ({
@@ -47,22 +41,7 @@ const apiPage = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 await context.addCookies([
   { name: "mi18nLang", value: "en-us", domain: ".hoyolab.com", path: "/" }
 ]);
@@ -88,44 +67,15 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
   })
 );
 
-const page = await context.newPage();
-const errors = [];
-page.on("pageerror", (error) => errors.push(error.message));
-await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=en-us`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await page.waitForTimeout(1800);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(400);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForTimeout(2500);
-
-const result = await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-  const card = [...(root ? root.querySelectorAll(".hwgc-rw-mod") : [])].find(
-    (module) => (module.querySelector(".hwgc-rw-mod-title")?.innerText || "").trim() === "Skills"
-  );
-  const row = card?.querySelector(".hwgc-rw-rule");
-  return {
-    points: number(card?.querySelector(".hwgc-rw-points")?.innerText),
-    loc: number(card?.querySelector(".hwgc-rw-loc")?.innerText),
-    qty: row?.querySelector(".hwgc-rw-qty-static")?.innerText || ""
-  };
-});
+const read = await context.read(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=en-us`);
+const result = (() => {
+  const row = (read.modules.find((module) => module.title === "Skills") || { rows: [] }).rows[0];
+  return { points: row ? row.points : 0, loc: row ? row.loc : 0, qty: row ? String(row.qty) : undefined };
+})();
 
 console.log("TCG SKILLS", JSON.stringify(result));
 assert.equal(result.qty, "7", `7 skills expected, got ${result.qty}`);
 assert.equal(result.points, 110, `7 × 15 must round up to 110: ${result.points}`);
 assert.equal(result.loc, 110, `localization must mirror rounded 110: ${result.loc}`);
-assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
 
-await context.close();
 console.log("tcg skills rounding OK");

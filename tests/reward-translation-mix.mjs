@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
+import { baseInfoData } from "./helpers/page-api.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-translation-mix-"));
 const entryId = "900902";
 
 const pageHtml = `<!doctype html><html><head><title>Святилище мастерства - Genshin Impact - HoYoWiki</title></head>
@@ -33,30 +28,18 @@ const apiPage = {
   desc: "<p>Подземелье мастерства в Мондштадте.</p>",
   version: "1",
   modules: [
-    { id: "10177", name: "Характеристики", components: [{ component_id: "baseInfo", data: JSON.stringify({ list: [] }) }] },
+    { id: "10177", name: "Характеристики", components: [{ component_id: "baseInfo", data: baseInfoData([["Тип:", "Подземелье мастерства"], ["Регион:", "Мондштадт"]]) }] },
     {
       id: "20001",
       name: "Испытания",
-      components: [{ component_id: "customize", data: JSON.stringify({ data: "<p>Пройдите испытание.</p>" }) }]
+      components: [{ component_id: "customize", data: JSON.stringify({ data: "Пройдите испытание и победите врагов." }) }]
     }
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "translation-mix",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 await context.addCookies([
   { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
@@ -89,34 +72,25 @@ await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await page.waitForTimeout(1200);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(300);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
+await openRewardPanel(page);
 await page.waitForFunction(
   () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod"),
   { timeout: 30000 }
 );
 await page.waitForTimeout(900);
 
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
+const number = (value) => Number(value) || 0;
 const read = () =>
   page.evaluate(() => {
     const root = document.querySelector("#hwgc-root").shadowRoot;
     const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((item) => ({
-      value: item.innerText,
+      value: item.getAttribute("data-rw-min"),
       label: item.querySelector("small")?.innerText || "",
       className: item.className
     }));
     const modules = [...root.querySelectorAll(".hwgc-rw-mod")].map((card) => ({
       title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-      points: [...card.querySelectorAll(".hwgc-rw-points")].map((item) => item.innerText),
+      points: [...card.querySelectorAll(".hwgc-rw-rule")].map((item) => item.getAttribute("data-rw-min")),
       pointsColor: (() => {
         const node = card.querySelector(".hwgc-rw-points");
         return node ? getComputedStyle(node).color : "";
@@ -159,11 +133,9 @@ assert.ok(
   `ID модулей видны: ${JSON.stringify(before.modules)}`
 );
 
-// Original is lilac, localization is green.
 assert.equal(before.pointsColor, "rgb(199, 169, 255)", `оригинал не сиреневый: ${before.pointsColor}`);
 assert.equal(before.locColor, "rgb(159, 224, 180)", `локализация не зелёная: ${before.locColor}`);
 
-// Mark "Испытания" (150 / 80) as a translation: 10 original + 80 localization.
 await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
   const card = [...root.querySelectorAll(".hwgc-rw-mod")].find((item) =>
@@ -185,8 +157,6 @@ assert.equal(number(after.totals[1].value), 170, `оригинал остаёт�
 assert.equal(number(after.totals[2].value), 100, `локализация остаётся видимой: ${after.totals[2].value}`);
 assert.match(after.totals[2].label, /Локализация|Localization/i, `нет полной локализации: ${after.totals[2].label}`);
 
-// The marked module shows its localization reward automatically (green), not
-// the original one, and the writer never edits the number by hand.
 const trialsAfter = after.modules.find((module) => /Испытания/.test(module.title));
 assert.deepEqual(
   trialsAfter?.points,
@@ -213,7 +183,6 @@ const freeInputs = await page.evaluate(() => {
 assert.equal(freeInputs.audit, 0, "остался ручной ввод награды в аудите");
 assert.equal(freeInputs.manual, 0, "остался ручной ввод награды");
 
-// Uncheck again: both exclusive totals are back.
 await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
   const card = [...root.querySelectorAll(".hwgc-rw-mod")].find((item) =>

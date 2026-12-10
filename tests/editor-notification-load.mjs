@@ -1,156 +1,62 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
+import { customModule, readReward, routeEditor, setDraft } from "./helpers/editor-page.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-notification-load-"));
 const entryId = "900706";
-
-const editorHtml = `<!doctype html><html lang="ru"><body>
-  <div class="et-menu-type-value">Книги / Тестовая статья</div>
-  <div class="notification-panel">
-    <div>Уведомление о контенте (от сотрудников)</div>
-    <div>Все</div>
-    <button type="button" id="load-notification">Загрузить</button>
-  </div>
-  <div class="genshin-editor-child-page"><div class="genshin-editor-child-page-content">
-    <div class="ed-module" id="18_body">
-      <div class="ed-module-wrapper">
-        <div class="ed-module-top">
-          <div class="ed-module-title">Текст</div>
-          <div class="ed-module-btn-edit">✎</div>
-        </div>
-        <div class="ed-module-content">
-          <div class="ProseMirror" id="body-text">Старый текст статьи.</div>
-        </div>
-      </div>
-    </div>
-  </div></div>
-  <script>
-    document.getElementById("load-notification").addEventListener("click", () => {
-      document.querySelector("#body-text").textContent =
-        "Текст, загруженный из уведомления сотрудников.";
-    });
-  </script>
-</body></html>`;
-
-const apiPage = {
-  id: entryId,
+const articlePage = (text) => ({
   name: "Тестовая статья",
   desc: "<p>Короткое описание статьи.</p>",
   version: "1",
   menu_name: "Книги",
-  modules: [
-    {
-      id: "18",
-      name: "Текст",
-      components: [
-        {
-          component_id: "customize",
-          data: JSON.stringify({ data: "<p>Старый текст статьи.</p>" })
-        }
-      ]
-    }
-  ]
-};
-
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
+  modules: [customModule("18", "Текст", text)]
 });
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const PUBLISHED = "<p>Старый текст статьи.</p>";
+const PUSHED = "<p>Текст, загруженный из уведомления сотрудников.</p>";
 
-await context.route("https://wiki.hoyolab.com/pc/genshin/editor/**", (route) =>
-  route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: editorHtml })
-);
-await context.route("https://sg-act-public-api.hoyolab.com/**/entry_page_v2**", (route) =>
-  route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ retcode: 0, message: "OK", data: { page: apiPage } })
-  })
-);
-await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
-  route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ retcode: 0, message: "OK", data: { user_info: { uid: "" } } })
-  })
-);
+const { context } = await launchExtension({
+  name: "notification-load",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
+});
+await context.addCookies([{ name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }]);
+await routeEditor(context, { draft: () => articlePage(PUBLISHED), published: () => articlePage(PUBLISHED) });
 
 const page = await context.newPage();
 const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
-await page.goto(`https://wiki.hoyolab.com/pc/genshin/editor/${entryId}`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await page.waitForFunction(() => Boolean(document.querySelector(".ed-module")), { timeout: 30000 });
-await page.waitForTimeout(2600);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(250);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForTimeout(1800);
+await page.goto(`https://wiki.hoyolab.com/pc/genshin/editor/${entryId}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+await openRewardPanel(page);
+assert.equal((await readReward(page)).original, 0, "до загрузки награда 0");
 
-const read = () =>
-  page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root").shadowRoot;
-    return {
-      total: root.querySelector(".hwgc-rw-total")?.innerText || "",
-      rows: [...root.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-        name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-        points: row.querySelector(".hwgc-rw-points")?.innerText || ""
-      }))
-    };
-  });
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
+await setDraft(page, articlePage(PUSHED), { moduleIdsUsedPGCContent: [18] });
+const loaded = await readReward(page);
+assert.equal(loaded.original, 0, `контент из уведомления не должен давать награду: ${JSON.stringify(loaded.rows)}`);
 
-const before = await read();
-assert.equal(number(before.total), 0, `до загрузки награда 0: ${before.total}`);
-
-// The writer loads content from the staff notification.
-await page.evaluate(() => document.getElementById("load-notification").click());
-await page.waitForTimeout(3000);
-
-// The whole article must not reward the loaded content.
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root").shadowRoot;
-  root.querySelector("[data-rw-action='editor-total']")?.click();
-});
-await page.waitForTimeout(2500);
-
-const full = await read();
-console.log("FULL AFTER LOAD", JSON.stringify(full));
-assert.equal(
-  number(full.total),
-  0,
-  `контент из уведомления не должен давать награду: ${full.total}`
+await page.evaluate(() =>
+  document.querySelector("#hwgc-root").shadowRoot.querySelector("[data-rw-action='editor-total']")?.click()
 );
-assert.ok(
-  !full.rows.some((row) => number(row.points) > 0),
-  `в награде остались баллы за загруженный контент: ${JSON.stringify(full.rows)}`
+await page.waitForTimeout(1500);
+const full = await page.evaluate(() =>
+  [...document.querySelector("#hwgc-root").shadowRoot.querySelectorAll(".hwgc-rw-mod")].map((card) => ({
+    title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
+    text: card.innerText,
+    points: [...card.querySelectorAll(".hwgc-rw-rule")].reduce((sum, row) => sum + (Number(row.getAttribute("data-rw-min")) || 0), 0)
+  }))
 );
+console.log("FULL AFTER LOAD", JSON.stringify(full.map(({ title, points }) => ({ title, points }))));
+const text = full.find((card) => card.title === "Текст");
+assert.ok(text, "модуль «Текст» в оценке статьи");
+assert.equal(text.points, 0, `контент из уведомления не должен давать награду: ${text.text}`);
+assert.ok(/уведомлени/.test(text.text), `карточка объясняет 0: ${text.text}`);
+
+await page.evaluate(() =>
+  document.querySelector("#hwgc-root").shadowRoot.querySelector("[data-rw-action='editor-delta']")?.click()
+);
+await setDraft(page, articlePage(`${PUSHED}<h2>Примечания</h2><p>Собственная заметка автора о книге.</p>`), {
+  moduleIdsUsedPGCContent: [18]
+});
+const edited = await readReward(page);
+console.log("EDITED AFTER LOAD", JSON.stringify(edited.rows));
+assert.ok(edited.original > 0, `правка автора после загрузки должна оплачиваться: ${JSON.stringify(edited.rows)}`);
 
 assert.deepEqual(pageErrors, [], `ошибки страницы: ${pageErrors.join("; ")}`);
 await context.close();

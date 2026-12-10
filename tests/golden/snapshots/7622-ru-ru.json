@@ -1,0 +1,114 @@
+{
+ "entry": "7622-ru-ru",
+ "rows": [
+  {
+   "module": "Abstract",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/nation+affiliation/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Характеристики",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/nation+affiliation/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Галерея",
+   "included": true,
+   "name": "Gallery",
+   "ruleId": "edit-gallery-10",
+   "qty": 5,
+   "min": 50,
+   "max": 50,
+   "locMin": 50,
+   "locMax": 50
+  },
+  {
+   "module": "Дополнительно",
+   "included": true,
+   "name": "Additional Information",
+   "ruleId": "2.2/nations+affiliation/additional-information",
+   "qty": 3,
+   "min": 90,
+   "max": 90,
+   "locMin": 60,
+   "locMax": 60
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Relationships",
+   "ruleId": "geography-relationships-2",
+   "qty": 12,
+   "min": 360,
+   "max": 360,
+   "locMin": 240,
+   "locMax": 240
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Связанные области",
+   "ruleId": "geography-rows-3",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Related Items",
+   "ruleId": "geography-related-items-4",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Лор",
+   "included": true,
+   "name": "Лор (чек-лист)",
+   "ruleId": "checklist-lore-lore",
+   "qty": 1,
+   "min": 2100,
+   "max": 2100,
+   "locMin": 2100,
+   "locMax": 2100
+  },
+  {
+   "module": "Медиа",
+   "included": true,
+   "name": "Media",
+   "ruleId": "media-module",
+   "qty": 4,
+   "min": 200,
+   "max": 200,
+   "locMin": 160,
+   "locMax": 160
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 2860,
+   "max": 2860
+  },
+  "loc": {
+   "min": 2650,
+   "max": 2650
+  }
+ }
+}

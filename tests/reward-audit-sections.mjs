@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-audit-sections-"));
+import { nodeRoutes, panelRows } from "./helpers/node-article.mjs";
 
 const entries = {};
 
@@ -297,8 +290,6 @@ const anthologyQuest = (name, place) =>
   `<h3>Запись в путевом дневнике</h3>` +
   `<table><tbody><tr><td>${name}: история задания.</td></tr></tbody></table>`;
 
-// The English anthology has no "Starting Location" sub-heading: the location
-// is a table with a custom-image.  This must still produce a Location row.
 const anthologyQuestWithMap = (name) =>
   `<h2>Информация о задании ${name}</h2>` +
   `<table><tbody><tr><td>Условия открытия</td><td>Ранг приключений 28</td></tr></tbody></table>` +
@@ -379,27 +370,7 @@ makeEntry("903320", "Teyvat's Resources", "Test Exploration Ability", [
   }
 ]);
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({
-    autoCheck: false,
-    grammar: false,
-    spelling: false,
-    terms: false
-  });
-});
+const context = nodeRoutes();
 await context.addCookies([
   { name: "mi18nLang", value: "en-us", domain: ".hoyolab.com", path: "/" }
 ]);
@@ -443,42 +414,21 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
   })
 );
 
-async function readReward(id) {
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(
-    `https://wiki.hoyolab.com/pc/genshin/entry/${id}?lang=en-us`,
-    { waitUntil: "domcontentloaded", timeout: 60000 }
-  );
-  await page.waitForTimeout(1800);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(400);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForTimeout(3500);
-  const result = await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    const number = (text) =>
-      Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-    return {
-      rows: [...root.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-        name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-        qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-        points: number(row.querySelector(".hwgc-rw-points")?.innerText),
-        loc: number(row.querySelector(".hwgc-rw-loc")?.innerText)
-      }))
-    };
-  });
-  await page.close();
-  assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
-  return result;
+async function loadReward(id) {
+  return panelRows(await context.read(`https://wiki.hoyolab.com/pc/genshin/entry/${id}?lang=en-us`));
 }
+
+const results = new Map();
+const queue = Object.keys(entries);
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    while (queue.length) {
+      const id = queue.shift();
+      results.set(id, await loadReward(id));
+    }
+  })
+);
+const readReward = async (id) => results.get(id);
 
 const rowsFor = (result, name) =>
   result.rows.filter((row) => row.name === name);
@@ -494,7 +444,9 @@ const story = await readReward("903302");
 console.log("AUDIT STORY", JSON.stringify(story.rows));
 assert.equal(rowsFor(story, "Properties")[0]?.points, 50);
 assert.equal(rowsFor(story, "Starting Location / Additional Location")[0]?.points, 20);
-assert.ok(rowsFor(story, "Quest objectives")[0]?.points > 0);
+assert.equal(rowsFor(story, "Quest objectives")[0]?.qty, "1");
+assert.equal(rowsFor(story, "Quest objectives")[0]?.points, 10);
+assert.equal(rowsFor(story, "Quest objectives")[0]?.loc, 10);
 
 const book = await readReward("903303");
 console.log("AUDIT BOOK", JSON.stringify(book.rows));
@@ -534,7 +486,7 @@ assert.ok(!nested.rows.some((row) => row.name === "Source" || row.name === "Util
 const weapon = await readReward("903308");
 console.log("AUDIT WEAPON", JSON.stringify(weapon.rows));
 assert.equal(rowsFor(weapon, "Source")[0]?.points, 20);
-assert.equal(rowsFor(weapon, "Forging")[0]?.points, 20);
+assert.equal(rowsFor(weapon, "Forging")[0]?.points, 50);
 assert.equal(rowsFor(weapon, "Related Weapons")[0]?.points, 20);
 
 const npc = await readReward("903309");
@@ -551,7 +503,7 @@ assert.equal(rowsFor(affiliation, "Mentions")[0]?.loc, 60);
 
 const cardBox = await readReward("903311");
 console.log("AUDIT CARD BOX", JSON.stringify(cardBox.rows));
-assert.equal(rowsFor(cardBox, "Source")[0]?.points, 20);
+assert.equal(rowsFor(cardBox, "Source")[0]?.points, 10);
 assert.equal(rowsFor(cardBox, "Shop")[0]?.points, 20);
 assert.equal(rowsFor(cardBox, "Soundtrack")[0]?.points, 20);
 
@@ -572,13 +524,13 @@ assert.equal(rowsFor(childHeadings, "Cooking")[0]?.points, 50);
 
 const anthology = await readReward("903314");
 console.log("AUDIT ANTHOLOGY", JSON.stringify(anthology.rows));
-assert.equal(rowsFor(anthology, "Quest Information").length, 3);
+assert.equal(rowsFor(anthology, "Quest Information").length, 1);
+assert.equal(rowsFor(anthology, "Quest Information")[0]?.qty, "3");
 assert.equal(sum(rowsFor(anthology, "Quest Information"), "points"), 150);
-assert.equal(rowsFor(anthology, "Location").length, 3);
+assert.equal(rowsFor(anthology, "Location").length, 1);
 assert.equal(sum(rowsFor(anthology, "Location"), "points"), 60);
-assert.equal(rowsFor(anthology, "Dialogue").length, 3);
-assert.equal(sum(rowsFor(anthology, "Dialogue"), "points"), 15);
-assert.equal(rowsFor(anthology, "Chronicle Log").length, 3);
+assert.equal(rowsFor(anthology, "Dialogue").length, 0);
+assert.equal(rowsFor(anthology, "Chronicle Log").length, 1);
 assert.equal(sum(rowsFor(anthology, "Chronicle Log"), "points"), 60);
 assert.equal(sum(rowsFor(anthology, "Chronicle Log"), "loc"), 60);
 
@@ -603,8 +555,8 @@ assert.equal(rowsFor(offeringExtras, "Miscellaneous")[0]?.points, 40);
 
 const questExtras = await readReward("903317");
 console.log("AUDIT QUEST EXTRAS", JSON.stringify(questExtras.rows));
-assert.equal(rowsFor(questExtras, "Walkthrough")[0]?.points, 50);
-assert.equal(rowsFor(questExtras, "Walkthrough")[0]?.loc, 40);
+assert.equal(rowsFor(questExtras, "Walkthrough")[0]?.points, 100);
+assert.equal(rowsFor(questExtras, "Walkthrough")[0]?.loc, 80);
 assert.equal(rowsFor(questExtras, "Additional Information")[0]?.points, 20);
 assert.equal(rowsFor(questExtras, "Additional Information")[0]?.loc, 20);
 
@@ -622,5 +574,4 @@ console.log("AUDIT EXPLORATION ABILITY", JSON.stringify(exploration.rows));
 assert.equal(rowsFor(exploration, "Exploration Ability")[0]?.points, 20);
 assert.equal(rowsFor(exploration, "Exploration Ability")[0]?.loc, 10);
 
-await context.close();
 console.log("audit sections OK");

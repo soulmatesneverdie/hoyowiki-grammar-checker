@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-audit-lore-"));
 const auditId = "testauditlore123";
 const entryId = "13888";
 
@@ -53,21 +47,9 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "audit-lore",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 await context.route("https://wiki.hoyolab.com/pc/genshin/audit/**", (route) =>
   route.fulfill({
@@ -83,11 +65,12 @@ await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) =>
     body: `<!doctype html><html><body><main><h1>Тестовое событие</h1></main></body></html>`
   })
 );
+const submission = { author: "237301566", auditor: "0" };
 await context.route("https://sg-act-public-api.hoyolab.com/hoyowiki/genshin/wapi/**", (route) => {
   const pathname = new URL(route.request().url()).pathname;
   let payload;
   if (pathname.endsWith("/get_audit_content")) {
-    payload = { retcode: 0, message: "OK", data: { page: newPage, audit_scores: {} } };
+    payload = { retcode: 0, message: "OK", data: { page: newPage, author_uid: submission.author, auditor_uid: submission.auditor, audit_scores: {} } };
   } else if (pathname.endsWith("/entry_page_v2")) {
     payload = { retcode: 0, message: "OK", data: { page: oldPage } };
   } else if (pathname.endsWith("/score/default_module_score")) {
@@ -116,16 +99,7 @@ await page.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await page.waitForTimeout(1000);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(300);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
+await openRewardPanel(page);
 await page.waitForFunction(
   () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
   { timeout: 30000 }
@@ -134,12 +108,12 @@ await page.waitForTimeout(800);
 
 const result = await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
-  const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
+  const number = (value) => Number(value) || 0;
   return {
-    total: number(root.querySelector(".hwgc-rw-total")?.innerText),
+    total: number(root.querySelector(".hwgc-rw-total")?.getAttribute("data-rw-min")),
     modules: [...root.querySelectorAll(".hwgc-rw-mod.audit")].map((card) => ({
       title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-      score: number(card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.innerText),
+      score: number(card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.getAttribute("data-rw-score")),
       sections: [...card.querySelectorAll(".hwgc-rw-audit-section")].map(
         (section) => section.innerText
       )
@@ -152,6 +126,31 @@ assert.ok(
   result.modules.some((row) => row.score === 80),
   `Events must be scored as lore: ${JSON.stringify(result.modules)}`
 );
+
+submission.author = "111111111";
+submission.auditor = "237301566";
+const other = await context.newPage();
+other.on("pageerror", (error) => errors.push(error.message));
+await other.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`, {
+  waitUntil: "domcontentloaded",
+  timeout: 60000
+});
+await openRewardPanel(other);
+await other.waitForFunction(
+  () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
+  { timeout: 30000 }
+);
+await other.waitForTimeout(800);
+const otherLore = await other.evaluate(() => ({
+  total: Number(document.querySelector("#hwgc-root").shadowRoot.querySelector(".hwgc-rw-total")?.getAttribute("data-rw-min")) || 0,
+  toggle: Boolean(document.querySelector("#hwgc-root").shadowRoot.querySelector("[data-rw-kind='special-lore']")),
+  showsId: (document.querySelector("#hwgc-root").shadowRoot.textContent || "").includes("237301566")
+}));
+console.log("OTHER WRITER", JSON.stringify(otherLore));
+assert.equal(otherLore.toggle, false, "переключателя лора по словам быть не должно");
+assert.equal(otherLore.showsId, false, "id автора не показывается");
+assert.notEqual(otherLore.total, 80, `другой автор оплачен по словам: ${JSON.stringify(otherLore)}`);
+
 assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
 
 await context.close();

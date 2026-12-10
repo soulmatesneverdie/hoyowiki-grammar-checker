@@ -1,27 +1,12 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension } from "./helpers/extension.mjs";
+import { routeLanguageTool } from "./helpers/languagetool.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-ui-"));
-
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1200, height: 900 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
+const { context, worker } = await launchExtension({
+  name: "ui",
+  settings: null,
+  viewport: { width: 1200, height: 900 }
 });
-
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
+await routeLanguageTool(context);
 const extensionId = new URL(worker.url()).host;
 console.log("extension id:", extensionId);
 
@@ -39,13 +24,10 @@ await page.waitForTimeout(1200);
 const options = await page.evaluate(() => ({
   title: document.title,
   h1: document.querySelector("h1")?.textContent,
-  stats: document.getElementById("glossaryStats")?.textContent?.replace(/\s+/g, " ").trim(),
   save: document.getElementById("saveBtn")?.textContent
 }));
 console.log("options:", options);
 if (!options.h1?.includes("HoYoWiki")) throw new Error("options header missing");
-if (!options.stats?.includes("Терминов")) throw new Error("glossary stats missing");
-await page.screenshot({ path: path.resolve(__dirname, "options.png"), fullPage: false });
 
 await page.fill("#dictInput", "ТестТермин");
 await page.click("#dictAddBtn");
@@ -91,11 +73,28 @@ const popupInfo = await popup.evaluate(() => ({
 }));
 console.log("popup:", popupInfo);
 if (!popupInfo.heading?.includes("HoYoWiki")) throw new Error("popup header missing");
-await popup.screenshot({ path: path.resolve(__dirname, "popup.png"), fullPage: false });
 
 if (errors.length) {
   console.log("UI errors:", errors);
   throw new Error(`UI errors: ${errors.join(" | ")}`);
 }
-console.log("UI OK");
 await context.close();
+
+const english = await launchExtension({ name: "ui-en", settings: null, locale: "en-US" });
+const englishId = new URL(english.worker.url()).host;
+for (const path of ["popup/popup.html", "options/options.html"]) {
+  const view = await english.context.newPage();
+  await view.goto(`chrome-extension://${englishId}/${path}`, { waitUntil: "domcontentloaded" });
+  await view.waitForTimeout(600);
+  const text = await view.evaluate(() => {
+    const parts = [document.body.innerText];
+    for (const element of document.querySelectorAll("[title], [placeholder]")) {
+      parts.push(element.title || "", element.placeholder || "");
+    }
+    return parts.join(" ");
+  });
+  const cyrillic = text.replace(/«[^»]*»/g, "").match(/[А-Яа-яЁё]+/g) || [];
+  if (cyrillic.length) throw new Error(`${path} is not English: ${[...new Set(cyrillic)].join(", ")}`);
+}
+await english.context.close();
+console.log("UI OK");

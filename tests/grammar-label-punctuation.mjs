@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-label-punctuation-"));
+import { launchExtension } from "./helpers/extension.mjs";
 
 const prose = "The archive is open and ready for visitors";
 const articleHtml = `<!doctype html><html lang="en"><head><title>Label test</title></head>
@@ -18,21 +10,9 @@ const articleHtml = `<!doctype html><html lang="en"><head><title>Label test</tit
   <p>Another complete sentence for article length.</p>
 </main></body></html>`;
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({
+const { context, worker } = await launchExtension({
+  name: "label-punctuation",
+  settings: {
     autoCheck: false,
     grammar: true,
     spelling: false,
@@ -40,15 +20,13 @@ await worker.evaluate(async () => {
     language: "auto",
     onlyAuthorText: false,
     includeTables: true
-  });
+  }
 });
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) =>
   route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: articleHtml })
 );
 
-// The public LanguageTool endpoint does not always return this picky rule;
-// synthesise the match so the label/sentence filter is tested directly.
 await context.route("https://api.languagetool.org/**", async (route) => {
   const request = route.request();
   const body = request.postData() || "";
@@ -106,7 +84,7 @@ await page.waitForTimeout(700);
 const cards = await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
   return [...root.querySelectorAll(".hwgc-issue")].map((card) => ({
-    rule: (card.querySelector(".hwgc-rule")?.textContent || "").trim(),
+    rule: (card.getAttribute("data-rule") || "").trim(),
     message: (card.querySelector(".hwgc-msg")?.textContent || "").trim(),
     context: (card.querySelector(".hwgc-ctx")?.textContent || "").trim(),
     marked: (card.querySelector(".hwgc-ctx mark")?.textContent || "").trim(),

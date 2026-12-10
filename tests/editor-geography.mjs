@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { nodeContext, openEditor, panelRead, routeEditor, setModuleHtml } from "./helpers/node-editor.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, "golden", "fixtures", "6998-ru-ru.json"), "utf8"));
+const apiPage = fixture.apis["ru-ru"].data.page;
+const entryId = String(apiPage.id);
+const propsModule = apiPage.modules.find((module) => String(module.id) === "80");
+const props = propsModule.components.map((component) => JSON.parse(component.data || "{}").data || "").join("");
+assert.ok(props.includes("Известные члены"), "fixture has the members section");
+
+const memberRow =
+  '<tr><td><p><strong>Новый член</strong></p></td><td><p>Охотник племени, который выслеживает иктомизавров.</p></td></tr>';
+const withMember = props.replace(/(Известные члены[\s\S]*?<tbody>)/, `$1${memberRow}`);
+assert.notEqual(withMember, props, "member row inserted");
+const newSection =
+  "<h3>Связанные места</h3><table><tbody>" +
+  '<tr><td><p><custom-entry name="Кряж" displaystyle="card"></custom-entry></p></td></tr>' +
+  '<tr><td><p><custom-entry name="Озеро" displaystyle="card"></custom-entry></p></td></tr>' +
+  "</tbody></table>";
+
+const card = (name) => `<custom-entry name="${name}" displaystyle="card"></custom-entry>`;
+const starsSection =
+  "<h3>Персонажи</h3><table><tbody>" +
+  `<tr><td><p>4★</p></td><td><p>${card("Чикиа")}${card("Оророн")}</p></td></tr>` +
+  `<tr><td><p>5★</p></td><td><p>${card("Ситлали")}</p></td></tr>` +
+  "</tbody></table>";
+
+const context = nodeContext();
+await context.addCookies([{ name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }]);
+await routeEditor(context, {
+  draft: () => apiPage,
+  published: (id, lang) => (fixture.apis[lang] || fixture.apis["ru-ru"]).data.page
+});
+const { page, errors: pageErrors } = await openEditor(context, entryId);
+
+const read = () =>
+  panelRead(page);
+const confirm = async (html) => {
+  await setModuleHtml(page, "80", html);
+  return read();
+};
+
+assert.equal((await read()).total, 0, "до правки 0");
+
+const same = await confirm(props);
+console.log("SAME", JSON.stringify(same));
+assert.equal(same.total, 0, `без изменений 0: ${JSON.stringify(same.rows)}`);
+
+const member = await confirm(withMember);
+console.log("MEMBER", JSON.stringify(member));
+assert.equal(member.total, 30, `новый член 30: ${JSON.stringify(member.rows)}`);
+assert.equal(member.loc, 20);
+
+const section = await confirm(withMember + newSection);
+console.log("SECTION", JSON.stringify(section));
+assert.equal(section.total, 70, `плюс раздел из двух строк 40: ${JSON.stringify(section.rows)}`);
+assert.equal(section.loc, 40);
+
+const stars = await confirm(withMember + newSection + starsSection);
+console.log("STARS", JSON.stringify(stars));
+assert.equal(stars.total, 110, `карточки справа — не связи, 2 × 20: ${JSON.stringify(stars.rows)}`);
+assert.equal(stars.loc, 60);
+
+assert.deepEqual(pageErrors, [], `ошибки страницы: ${pageErrors.join("; ")}`);
+await context.close();
+console.log("editor geography OK");

@@ -1,0 +1,92 @@
+{
+ "entry": "9355-ru-ru",
+ "rows": [
+  {
+   "module": "Abstract",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/nation+affiliation/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Характеристики",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/nation+affiliation/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Галерея",
+   "included": true,
+   "name": "Gallery",
+   "ruleId": "edit-gallery-10",
+   "qty": 2,
+   "min": 20,
+   "max": 20,
+   "locMin": 20,
+   "locMax": 20
+  },
+  {
+   "module": "Видео",
+   "included": true,
+   "name": "Video Collection",
+   "ruleId": "2.2/nations+affiliation/video-collection",
+   "qty": 2,
+   "min": 20,
+   "max": 20,
+   "locMin": 20,
+   "locMax": 20
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Relationships",
+   "ruleId": "geography-relationships-2",
+   "qty": 4,
+   "min": 120,
+   "max": 120,
+   "locMin": 80,
+   "locMax": 80
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Related Items",
+   "ruleId": "geography-related-items-3",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Лор",
+   "included": true,
+   "name": "Лор (чек-лист)",
+   "ruleId": "checklist-lore-lore",
+   "qty": 1,
+   "min": 850,
+   "max": 850,
+   "locMin": 850,
+   "locMax": 850
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 1050,
+   "max": 1050
+  },
+  "loc": {
+   "min": 1000,
+   "max": 1000
+  }
+ }
+}

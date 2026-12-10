@@ -1,0 +1,81 @@
+{
+ "entry": "11804-ru-ru",
+ "rows": [
+  {
+   "module": "Характеристики",
+   "included": true,
+   "name": "Attributes",
+   "ruleId": "edit-attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Галерея",
+   "included": true,
+   "name": "Gallery",
+   "ruleId": "edit-gallery-10",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Quest Information",
+   "ruleId": "tt-info",
+   "qty": 3,
+   "min": 150,
+   "max": 150,
+   "locMin": 90,
+   "locMax": 90
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Location",
+   "ruleId": "tt-location",
+   "qty": 3,
+   "min": 60,
+   "max": 60,
+   "locMin": 30,
+   "locMax": 30
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Related Characters",
+   "ruleId": "tt-related",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Chronicle Log",
+   "ruleId": "tt-chronicle",
+   "qty": 3,
+   "min": 60,
+   "max": 60,
+   "locMin": 60,
+   "locMax": 60
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 310,
+   "max": 310
+  },
+  "loc": {
+   "min": 210,
+   "max": 210
+  }
+ }
+}

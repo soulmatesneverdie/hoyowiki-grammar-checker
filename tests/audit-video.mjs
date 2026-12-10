@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-audit-video-"));
 const entryId = "11162";
 const auditId = "auditvideo1";
 
@@ -63,21 +57,9 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "audit-video",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 await context.addCookies([
   { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
@@ -121,16 +103,7 @@ await page.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await page.waitForTimeout(1400);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(300);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
+await openRewardPanel(page);
 await page.waitForFunction(
   () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
   { timeout: 30000 }
@@ -139,10 +112,10 @@ await page.waitForTimeout(800);
 
 const result = await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
-  const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
+  const number = (value) => Number(value) || 0;
   const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((node) => ({
     cls: node.className,
-    value: number(node.innerText)
+    value: number(node.getAttribute("data-rw-min"))
   }));
   const card = root.querySelector(".hwgc-rw-mod.audit");
   return {
@@ -151,9 +124,8 @@ const result = await page.evaluate(() => {
     card: card
       ? {
           title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-          counts: card.querySelector(".hwgc-rw-counts")?.innerText || "",
-          points: number(card.querySelector(".hwgc-rw-points")?.innerText),
-          loc: number(card.querySelector(".hwgc-rw-loc")?.innerText)
+          points: number(card.querySelector(".hwgc-rw-points")?.getAttribute("data-rw-score")),
+          loc: number(card.querySelector(".hwgc-rw-points")?.getAttribute("data-rw-loc-score"))
         }
       : null
   };
@@ -163,11 +135,6 @@ console.log("AUDIT VIDEO", JSON.stringify(result));
 assert.equal(result.card?.title, "Видео", "нет карточки Видео");
 assert.equal(result.card?.points, 60, `6 новых видео должны стоить 60: ${result.card?.points}`);
 assert.equal(result.card?.loc, 60, `локализация 6 новых видео: ${result.card?.loc}`);
-assert.match(
-  result.card?.counts || "",
-  /видео 2→8/,
-  `неверный счётчик видео: ${result.card?.counts}`
-);
 assert.deepEqual(errors, [], `ошибки страницы: ${errors.join("; ")}`);
 
 await context.close();

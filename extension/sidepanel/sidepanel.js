@@ -1,11 +1,3 @@
-/*
- * Chrome Side Panel UI.
- *
- * The panel is a remote view of the in-page panel: the content script renders
- * its shadow DOM, serialises it, and this page mirrors it.  Clicks and input
- * events are sent back by element path, so the reward, audit, editor and
- * grammar views all keep their existing behaviour and localisation.
- */
 (() => {
   const root = document.getElementById("side-root");
   if (!root) return;
@@ -15,7 +7,6 @@
     try {
       console.debug("HWGC side panel: " + label, error);
     } catch (_) {
-      /* console may be unavailable */
     }
   }
 
@@ -34,9 +25,6 @@
     };
   }
 
-  // Chrome APIs may be unavailable in an unusual side-panel context (or one
-  // listener may be missing).  A failed registration must not stop the panel
-  // from booting and rendering its notice instead of staying blank.
   function addChromeListener(event, label, handler) {
     try {
       if (event && typeof event.addListener === "function") {
@@ -80,8 +68,7 @@
       z-index: auto !important;
     }
     .hwgc-panel > .hwgc-head,
-    .hwgc-panel > .hwgc-views,
-    .hwgc-panel > .hwgc-foot { flex: 0 0 auto; }
+    .hwgc-panel > .hwgc-views { flex: 0 0 auto; }
     .hwgc-panel [data-action="close"] { display: none !important; }
     .hwgc-panel [data-action="dock"] { display: none !important; }
     .hwgc-panel { resize: none !important; }
@@ -89,8 +76,8 @@
     .side-popout {
       flex: 0 0 auto;
       margin-left: auto;
-      width: 20px;
-      height: 20px;
+      width: 28px;
+      height: 28px;
       display: grid;
       place-items: center;
       border: 1px solid rgba(255, 255, 255, 0.28);
@@ -117,11 +104,11 @@
       gap: 10px;
       color: #e9eef8;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1.5;
       background: radial-gradient(900px 400px at 100% -10%, rgba(109,130,237,.14), transparent 60%), #0c1220;
     }
-    .side-notice h1 { margin: 0; font-size: 15px; }
+    .side-notice h1 { margin: 0; font-size: 16px; }
     .side-notice p { margin: 0; color: #9fb0c8; }
     .side-notice small { color: #7f8ca3; overflow-wrap: anywhere; }
     .side-notice button {
@@ -155,14 +142,9 @@
   let inputTimer = null;
   let pendingInput = null;
 
-  // The panel follows the article language, not the browser UI language: an
-  // English article must not show Russian tooltips or notices.
   let isRussian = /^ru\b/i.test(navigator.language || "");
   let sideLang = isRussian ? "ru-ru" : "en-us";
 
-  // The side panel is a separate extension page, so it cannot read the
-  // content-script dictionary directly.  Keep its few strings here, in every
-  // language the extension supports.
   const SIDE_TEXT = {
     "en-us": {
       notReady: "The panel is not ready yet. Reload the page and try again.",
@@ -184,134 +166,6 @@
       renderFail: "Не удалось отрисовать панель.",
       checking: "Проверяю…"
     },
-    "zh-cn": {
-      notReady: "面板尚未就绪。请刷新页面后重试。",
-      openArticle: "请打开 HoYoWiki 条目或 Google 文档。面板会自动连接到当前标签页。",
-      refresh: "刷新",
-      loading: "加载中…",
-      openWindow: "以窗口打开",
-      renderFail: "无法渲染面板。",
-      checking: "正在检查…"
-    },
-    "zh-tw": {
-      notReady: "面板尚未就緒。請重新整理頁面後重試。",
-      openArticle: "請開啟 HoYoWiki 條目或 Google 文件。面板會自動連線到目前分頁。",
-      refresh: "重新整理",
-      loading: "載入中…",
-      openWindow: "以視窗開啟",
-      renderFail: "無法顯示面板。",
-      checking: "檢查中…"
-    },
-    "de-de": {
-      notReady: "Das Panel ist noch nicht bereit. Laden Sie die Seite neu und versuchen Sie es erneut.",
-      openArticle:
-        "Öffnen Sie einen HoYoWiki-Artikel oder ein Google-Docs-Dokument. Das Panel verbindet sich automatisch mit dem aktiven Tab.",
-      refresh: "Aktualisieren",
-      loading: "Wird geladen…",
-      openWindow: "Als Fenster öffnen",
-      renderFail: "Das Panel konnte nicht dargestellt werden.",
-      checking: "Prüfe…"
-    },
-    "es-es": {
-      notReady: "El panel aún no está listo. Recarga la página e inténtalo de nuevo.",
-      openArticle:
-        "Abre un artículo de HoYoWiki o un documento de Google Docs. El panel se conectará a la pestaña activa automáticamente.",
-      refresh: "Actualizar",
-      loading: "Cargando…",
-      openWindow: "Abrir como ventana",
-      renderFail: "No se pudo mostrar el panel.",
-      checking: "Comprobando…"
-    },
-    "fr-fr": {
-      notReady: "Le panneau n’est pas encore prêt. Rechargez la page et réessayez.",
-      openArticle:
-        "Ouvrez un article HoYoWiki ou un document Google Docs. Le panneau se connectera automatiquement à l’onglet actif.",
-      refresh: "Actualiser",
-      loading: "Chargement…",
-      openWindow: "Ouvrir dans une fenêtre",
-      renderFail: "Impossible d’afficher le panneau.",
-      checking: "Vérification…"
-    },
-    "it-it": {
-      notReady: "Il pannello non è ancora pronto. Ricarica la pagina e riprova.",
-      openArticle:
-        "Apri un articolo HoYoWiki o un documento Google Docs. Il pannello si collegherà automaticamente alla scheda attiva.",
-      refresh: "Aggiorna",
-      loading: "Caricamento…",
-      openWindow: "Apri come finestra",
-      renderFail: "Impossibile mostrare il pannello.",
-      checking: "Controllo…"
-    },
-    "pt-pt": {
-      notReady: "O painel ainda não está pronto. Recarregue a página e tente novamente.",
-      openArticle:
-        "Abra um artigo HoYoWiki ou um documento Google Docs. O painel liga-se automaticamente ao separador ativo.",
-      refresh: "Atualizar",
-      loading: "A carregar…",
-      openWindow: "Abrir como janela",
-      renderFail: "Não foi possível mostrar o painel.",
-      checking: "A verificar…"
-    },
-    "id-id": {
-      notReady: "Panel belum siap. Muat ulang halaman dan coba lagi.",
-      openArticle:
-        "Buka artikel HoYoWiki atau dokumen Google Docs. Panel akan terhubung ke tab aktif secara otomatis.",
-      refresh: "Muat ulang",
-      loading: "Memuat…",
-      openWindow: "Buka sebagai jendela",
-      renderFail: "Panel tidak dapat ditampilkan.",
-      checking: "Memeriksa…"
-    },
-    "ja-jp": {
-      notReady: "パネルの準備ができていません。ページを再読み込みして再試行してください。",
-      openArticle:
-        "HoYoWiki の記事または Google ドキュメントを開いてください。パネルはアクティブなタブに自動で接続します。",
-      refresh: "更新",
-      loading: "読み込み中…",
-      openWindow: "ウィンドウで開く",
-      renderFail: "パネルを表示できませんでした。",
-      checking: "確認中…"
-    },
-    "ko-kr": {
-      notReady: "패널이 아직 준비되지 않았습니다. 페이지를 새로 고치고 다시 시도하세요.",
-      openArticle:
-        "HoYoWiki 문서 또는 Google Docs 문서를 여세요. 패널이 활성 탭에 자동으로 연결됩니다.",
-      refresh: "새로 고침",
-      loading: "불러오는 중…",
-      openWindow: "창으로 열기",
-      renderFail: "패널을 표시할 수 없습니다.",
-      checking: "확인 중…"
-    },
-    "th-th": {
-      notReady: "แผงยังไม่พร้อม โหลดหน้าใหม่แล้วลองอีกครั้ง",
-      openArticle:
-        "เปิดบทความ HoYoWiki หรือเอกสาร Google Docs แผงจะเชื่อมต่อกับแท็บที่ใช้งานอยู่โดยอัตโนมัติ",
-      refresh: "รีเฟรช",
-      loading: "กำลังโหลด…",
-      openWindow: "เปิดเป็นหน้าต่าง",
-      renderFail: "แสดงแผงไม่ได้",
-      checking: "กำลังตรวจ…"
-    },
-    "vi-vn": {
-      notReady: "Bảng chưa sẵn sàng. Tải lại trang và thử lại.",
-      openArticle:
-        "Hãy mở một bài HoYoWiki hoặc tài liệu Google Docs. Bảng sẽ tự động kết nối với tab đang hoạt động.",
-      refresh: "Làm mới",
-      loading: "Đang tải…",
-      openWindow: "Mở dưới dạng cửa sổ",
-      renderFail: "Không thể hiển thị bảng.",
-      checking: "Đang kiểm tra…"
-    },
-    "tr-tr": {
-      notReady: "Panel henüz hazır değil. Sayfayı yenileyip yeniden deneyin.",
-      openArticle:
-        "Bir HoYoWiki makalesi veya Google Docs belgesi açın. Panel etkin sekmeye otomatik olarak bağlanır.",
-      refresh: "Yenile",
-      loading: "Yükleniyor…",
-      openWindow: "Pencere olarak aç",
-      renderFail: "Panel görüntülenemedi.",
-      checking: "Denetleniyor…"
-    }
   };
 
   function sideText(key) {
@@ -424,16 +278,12 @@
             element.setSelectionRange(snapshot.selection.start, snapshot.selection.end);
           }
         } catch (_) {
-          /* focus can fail for detached nodes */
         }
       }
     }
   }
 
   function addPopoutButton() {
-    // Put the button into the panel header, in the slot of the panel's own
-    // close button (hidden in the side panel), so it sits next to the browser
-    // window controls instead of floating over the title bar.
     const panel = shadow.querySelector(".hwgc-panel");
     if (!panel) return;
     const head = panel.querySelector(".hwgc-head");
@@ -446,20 +296,18 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "side-popout";
-    button.innerHTML = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h5v5"/><path d="M14 2 8 8"/><path d="M13 9v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4"/></svg>`;
+    button.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h5v5"/><path d="M14 2 8 8"/><path d="M13 9v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4"/></svg>`;
     button.title = sideText("openWindow");
     button.addEventListener("click", async () => {
       try {
         await sendToTab({ type: "SIDE_POPOUT" });
       } catch (_) {
-        /* the tab may be gone */
       }
       let windowId = null;
       try {
         const win = await chrome.windows.getCurrent();
         windowId = win && win.id ? win.id : null;
       } catch (_) {
-        /* the window may be gone */
       }
       try {
         await chrome.runtime.sendMessage({
@@ -468,9 +316,7 @@
           windowId
         });
       } catch (_) {
-        /* no Side Panel API */
       }
-      // Last resort for Chrome versions where the background close fails.
       try {
         if (chrome.sidePanel && chrome.sidePanel.close) {
           await chrome.sidePanel.close(
@@ -478,7 +324,6 @@
           );
         }
       } catch (_) {
-        /* the panel is already closed */
       }
     });
     const close = head.querySelector('[data-action="close"]');
@@ -528,14 +373,12 @@
       await chrome.scripting
         .insertCSS({ target: { tabId: activeTabId }, files: ["content/content.css"] })
         .catch(() => {});
+      const scripts = chrome.runtime
+        .getManifest()
+        .content_scripts.find((entry) => !entry.world && (entry.js || []).includes("content/reward.js"));
       await chrome.scripting.executeScript({
         target: { tabId: activeTabId },
-        files: [
-          "vendor/nspell.bundle.js",
-          "content/i18n.js",
-          "content/content.js",
-          "content/reward.js"
-        ]
+        files: scripts.js
       });
       await new Promise((resolve) => setTimeout(resolve, 350));
       return sendToTab({ type: "GET_STATUS" }, 5000);
@@ -545,8 +388,6 @@
   async function pickTab() {
     const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (active && SUPPORTED_URL(active.url)) return active;
-    // When the side panel is opened as a normal tab (tests, debugging), the
-    // active tab is the extension page itself.  In that case find a wiki tab.
     const extensionPage = !active || /^chrome-extension:\/\//.test(active.url || "");
     if (!extensionPage) return active;
     const pages = await chrome.tabs
@@ -568,8 +409,6 @@
 
   async function refresh(force = false) {
     if (refreshing) {
-      // A tab switch or SPA navigation arrived while the previous render was
-      // still running.  Queue one more render instead of dropping the update.
       refreshQueued = true;
       refreshQueuedForce = refreshQueuedForce || force;
       return;
@@ -667,8 +506,6 @@
     enqueueEvent(next);
   }
 
-  // Show progress immediately: SIDE_EVENT waits for the whole check, so
-  // without this the button would look dead until the result arrives.
   function setButtonChecking(button) {
     if (!button) return;
     button.disabled = true;
@@ -780,7 +617,6 @@
         refresh(false);
       }
     } catch (_) {
-      /* the tab is navigating or the content script is reloading */
     }
   }, 2500);
 
@@ -791,12 +627,9 @@
         .sendMessage(activeTabId, { type: "SIDE_HIDDEN" })
         .catch(() => {});
     } catch (_) {
-      /* the tab or the content script is gone */
     }
   });
 
-  // Heartbeat: while the side panel is open, keep the page button hidden.  When
-  // the panel is closed the pings stop and the content script shows the button.
   setInterval(
     hwgcSafe("heartbeat", () => {
       if (!activeTabId || document.visibilityState !== "visible") return;
@@ -805,7 +638,6 @@
           .sendMessage(activeTabId, { type: "SIDE_PING" })
           .catch(() => {});
       } catch (_) {
-        /* the tab is gone */
       }
     }),
     4000
@@ -813,8 +645,6 @@
 
   hwgcSafe("init", () => refresh(true))();
 
-  // If the document did load but nothing rendered (a race during SPA
-  // navigation), show a recoverable notice instead of a blank white panel.
   setTimeout(
     hwgcSafe("watchdog", () => {
       if (

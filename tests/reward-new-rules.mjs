@@ -1,32 +1,24 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-new-rules-"));
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
 const loreHtml = `
 <h1>Взаимоотношения с персонажами</h1>
 <table><tbody>
   <tr><td><custom-entry name="Альфа" epid="1" amount="0"></custom-entry></td></tr>
-  <tr><td>Альфа о Бете: первое взаимодействие.</td></tr>
+  <tr><td><p><strong><span style="color: rgb(255, 215, 128)">Альфа о Бете:</span></strong><br>Первое взаимодействие.</p></td></tr>
 </tbody></table>
 <table><tbody>
   <tr><td><custom-entry name="Бета" epid="2" amount="0"></custom-entry></td></tr>
-  <tr><td>Гамма о Дельте: второе взаимодействие.</td></tr>
+  <tr><td><p><strong><span style="color: rgb(255, 215, 128)">Гамма о Дельте:</span></strong><br>Второе взаимодействие.</p></td></tr>
 </tbody></table>
 <table><tbody>
   <tr><td><custom-entry name="Эпсилон" epid="3" amount="0"></custom-entry></td></tr>
-  <tr><td>Эпсилон об Зете: третье взаимодействие.</td></tr>
+  <tr><td><p><strong><span style="color: rgb(255, 215, 128)">Эпсилон об Зете:</span></strong><br>Третье взаимодействие.</p></td></tr>
 </tbody></table>
-<h3>История Тестовая 1</h3><p>Четвёртый блок.</p>
+<h3>История</h3><p><strong><span style="color: rgb(255, 215, 128)">История Тестовая 1</span></strong><br>Четвёртый блок.</p>
 <h1>Задания Архонтов</h1>
-<h3>Глава I</h3><p>Описание главы I.</p>
-<h3>Глава II</h3><p>Описание главы II.</p>`;
+<h3>Глава I</h3><table><tbody><tr><td><custom-entry name="Глава I" epid="11" menuid="28"></custom-entry><p>Описание главы I.</p></td></tr></tbody></table>
+<h3>Глава II</h3><table><tbody><tr><td><custom-entry name="Глава II" epid="12" menuid="28"></custom-entry><p>Описание главы II.</p></td></tr></tbody></table>`;
 
 const baseInfo = (name) =>
   JSON.stringify({ list: [{ key: "Имя:", value: [`<p>${name}</p>`], id: "baseInfo1" }] });
@@ -55,7 +47,6 @@ const voice = (count) =>
   });
 
 const scenarios = {
-  // Character Archive: card counts as a gallery image, Lore = Relationship + Quest Description.
   "6317": {
     html: `<!doctype html><html><body><main>
       <div class="detail-header-common-describe">Короткое описание.</div>
@@ -95,10 +86,9 @@ const scenarios = {
         }
       ]
     },
-    expectedOriginal: 770,
-    expectedLocalization: 690
+    expectedOriginal: 570,
+    expectedLocalization: 450
   },
-  // Firearm: Firearm Customization = 50 / 40.
   "13627": {
     html: `<!doctype html><html><body><main>
       <div class="detail-header-common-describe">Дробовик.</div>
@@ -119,7 +109,7 @@ const scenarios = {
       id: "13627",
       name: "Тестовый дробовик",
       menu_name: "Огнестрельное оружие",
-      desc: "",
+      desc: "<p>Дробовик.</p>",
       modules: [
         { id: "10162", name: "Характеристики", components: [{ component_id: "baseInfo", data: baseInfo("Тест") }] },
         {
@@ -137,7 +127,6 @@ const scenarios = {
     expectedOriginal: 80,
     expectedLocalization: 70
   },
-  // Weapon: Ascend with reused content moves to localization.
   "13625": {
     html: `<!doctype html><html><body><main>
       <div class="detail-header-common-describe">Оружие.</div>
@@ -162,13 +151,23 @@ const scenarios = {
       id: "13625",
       name: "Тестовое оружие",
       menu_name: "Оружие",
-      desc: "",
+      desc: "<p>Оружие.</p>",
       modules: [
         { id: "8", name: "Характеристики", components: [{ component_id: "baseInfo", data: baseInfo("Тест") }] },
         {
           id: "9",
           name: "Возвысить",
-          components: [{ component_id: "ascension", data: JSON.stringify({ list: [] }) }]
+          components: [
+            {
+              component_id: "ascension",
+              data: JSON.stringify({
+                list: [
+                  { key: "Lv.1", combatList: [{ key: "", values: ["Сила атаки"] }, { key: "", values: ["41"] }], materials: null },
+                  { key: "Lv.90", combatList: [{ key: "", values: ["Сила атаки"] }, { key: "", values: ["454"] }], materials: null }
+                ]
+              })
+            }
+          ]
         },
         {
           id: "10",
@@ -187,21 +186,9 @@ const scenarios = {
   }
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "new-rules",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) => {
@@ -233,16 +220,7 @@ async function openReward(id) {
     waitUntil: "domcontentloaded",
     timeout: 60000
   });
-  await page.waitForTimeout(1200);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
+  await openRewardPanel(page);
   await page.waitForFunction(
     () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod"),
     { timeout: 30000 }
@@ -253,11 +231,11 @@ async function openReward(id) {
 async function totals() {
   return page.evaluate(() => {
     const root = document.querySelector("#hwgc-root").shadowRoot;
-    return [...root.querySelectorAll(".hwgc-rw-total")].map((item) => item.innerText);
+    return [...root.querySelectorAll(".hwgc-rw-total")].map((item) => item.getAttribute("data-rw-min"));
   });
 }
 
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
+const number = (value) => Number(value) || 0;
 
 for (const [id, scenario] of Object.entries(scenarios)) {
   await openReward(id);
@@ -266,7 +244,6 @@ for (const [id, scenario] of Object.entries(scenarios)) {
   assert.equal(number(values[1]), scenario.expectedLocalization, `${id}: локализация`);
 }
 
-// Ascend reuse and staff notice toggles on the weapon page.
 await openReward("13625");
 await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;

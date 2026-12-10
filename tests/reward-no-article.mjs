@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-no-article-"));
 const entryId = "901105";
 
 const homeHtml = `<!doctype html><html lang="ru"><head><title>HoYoWiki</title></head>
@@ -31,21 +25,9 @@ const apiPage = {
   modules: []
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "no-article",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 await context.addCookies([{ name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }]);
 await context.route("https://wiki.hoyolab.com/pc/genshin/home**", (route) =>
@@ -95,11 +77,13 @@ const read = () =>
     const modes = root?.querySelector("[data-rw='modes']");
     return {
       summary: root?.querySelector("[data-rw='summary']")?.innerText || "",
+      summaryHidden: root?.querySelector("[data-rw='summary']")?.hidden ?? null,
+      idle: root?.querySelector(".hwgc-rw-idle")?.innerText || "",
+      idleImage: root?.querySelector(".hwgc-rw-idle img")?.getAttribute("src") || "",
       controlsHidden: controls ? controls.hidden : null,
       controlsDisplay: controls ? getComputedStyle(controls).display : null,
       modesHidden: modes ? modes.hidden : null,
       modesDisplay: modes ? getComputedStyle(modes).display : null,
-      refreshHidden: root?.querySelector("[data-rw-action='refresh']") ? controls?.hidden : null,
       menuHidden: root?.querySelector("[data-rw='menu']")?.hidden ?? null,
       panelHidden: root?.querySelector(".hwgc-panel")?.hidden ?? null
     };
@@ -108,14 +92,14 @@ const read = () =>
 await openReward("https://wiki.hoyolab.com/pc/genshin/home?lang=ru-ru");
 const home = await read();
 console.log("NO ARTICLE", JSON.stringify(home));
-assert.match(home.summary, /Статья не открыта/, `нет сообщения «статья не открыта»: ${home.summary}`);
+assert.equal(home.idle.trim(), "Статья не открыта", `нет сообщения «статья не открыта»: ${home.idle}`);
+assert.match(home.idleImage, /^https:\/\/wiki\.hoyolab\.com\/_nuxt\/img\/mimo-sleep\./, "картинка берётся с вики");
+assert.equal(home.summaryHidden, true, "пустая сводка видна без статьи");
 assert.equal(home.controlsHidden, true, "панель инструментов видна без статьи");
 assert.equal(home.controlsDisplay, "none", "панель инструментов не скрыта без статьи");
 assert.equal(home.modesHidden, true, "переключатель режимов виден без статьи");
 assert.equal(home.modesDisplay, "none", "переключатель режимов не скрыт без статьи");
-assert.equal(home.refreshHidden, true, "кнопка обновления видна без статьи");
 
-// SPA navigation from the home page to an article must not close the panel.
 await page.evaluate((id) => {
   history.pushState({}, "", `/pc/genshin/entry/${id}?lang=ru-ru`);
 }, entryId);
@@ -124,6 +108,8 @@ const spa = await read();
 console.log("SPA NAVIGATION", JSON.stringify(spa));
 assert.equal(spa.panelHidden, false, "панель закрылась при открытии статьи");
 assert.equal(spa.controlsHidden, false, "панель инструментов не появилась после SPA-перехода");
+assert.equal(spa.summaryHidden, false, "сводка не появилась после SPA-перехода");
+assert.equal(spa.idle, "", "экран «статья не открыта» остался у статьи");
 
 await openReward(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`);
 const article = await read();

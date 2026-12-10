@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { articleRead, asAttributes } from "./helpers/node-article.mjs";
+import { withPageModules, baseInfoData } from "./helpers/page-api.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-monster-header-"));
 const entryId = "900903";
 
 const dataRows = (first) => `
@@ -65,90 +59,31 @@ const apiPage = {
   desc: "<p>Подземелье мастерства в Мондштадте.</p>",
   version: "1",
   modules: [
-    { id: "10177", name: "Характеристики", components: [{ component_id: "baseInfo", data: JSON.stringify({ list: [] }) }] },
-    { id: "20001", name: "Список монстров", components: [{ component_id: "customize", data: JSON.stringify({ data: "" }) }] },
-    { id: "20002", name: "Список монстров", components: [{ component_id: "customize", data: JSON.stringify({ data: "" }) }] },
-    { id: "20003", name: "Список монстров", components: [{ component_id: "customize", data: JSON.stringify({ data: "" }) }] }
+    { id: "10177", name: "Характеристики", components: [{ component_id: "baseInfo", data: baseInfoData([["Тип:", "Подземелье мастерства"], ["Регион:", "Мондштадт"]]) }] },
+    {
+      id: "20003",
+      name: "Список монстров",
+      components: [
+        {
+          component_id: "customize",
+          data: JSON.stringify({
+            data:
+              "<table><tbody><tr><td><p><strong><span>Монстр</span></strong></p></td><td><p><strong><span>Уровень</span></strong></p></td></tr>" +
+              [["Пиро хиличурл", 38], ["Большой хиличурл", 38], ["Пиро стрелок", 54], ["Митачурл", 71]]
+                .map(([name, level], index) => `<tr><td><p><custom-entry name="${name}" epid="${index + 1}" amount="0"></custom-entry></p></td><td><p>${level}</p></td></tr>`)
+                .join("") +
+              "</tbody></table>"
+          })
+        }
+      ]
+    }
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
-await context.addCookies([
-  { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
-]);
-
-await context.route(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}**`, (route) =>
-  route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: pageHtml })
-);
-await context.route(
-  "https://sg-act-public-api.hoyolab.com/hoyowiki/genshin/wapi/entry_page_v2**",
-  (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ retcode: 0, message: "OK", data: { page: apiPage } })
-    })
-);
-await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
-  route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ retcode: 0, message: "OK", data: { user_info: { uid: "" } } })
-  })
-);
-
-const page = await context.newPage();
-const pageErrors = [];
-page.on("pageerror", (error) => pageErrors.push(error.message));
-await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await page.waitForTimeout(1200);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(300);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForFunction(
-  () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod"),
-  { timeout: 30000 }
-);
-await page.waitForTimeout(900);
-
-const result = await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root").shadowRoot;
-  return [...root.querySelectorAll(".hwgc-rw-mod")].map((card) => ({
-    title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-    rows: [...card.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-      name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-      qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-      points: row.querySelector(".hwgc-rw-points")?.innerText || ""
-    }))
-  }));
-});
+const result = asAttributes(articleRead({ id: entryId, lang: "ru-ru", html: pageHtml, pageFor: () => withPageModules(apiPage, pageHtml) })).modules;
 console.log(JSON.stringify(result, null, 2));
 
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
+const number = (value) => Number(value) || 0;
 const monsters = result.filter((module) => /Список монстров/i.test(module.title));
 assert.equal(monsters.length, 3, `ожидались три модуля монстров: ${JSON.stringify(result)}`);
 for (const module of monsters) {
@@ -158,6 +93,4 @@ for (const module of monsters) {
   assert.equal(number(row.points), 80, `4 строки × 20 = 80, получено ${row.points}`);
 }
 
-assert.deepEqual(pageErrors, [], `ошибки страницы: ${pageErrors.join("; ")}`);
-await context.close();
 console.log("monster header OK");

@@ -1,16 +1,8 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { articleRead, asAttributes } from "./helpers/node-article.mjs";
+import { withPageModules, baseInfoData, dropMaterialData, textualResearchData } from "./helpers/page-api.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-domain-"));
-const entryId = "900001";
-
-const additionalHtml = `
+const challengeNotes = `
 <h3>Особенности испытания</h3>
 <p>Особенности этого испытания.</p>
 <h3>Аномалия артерий земли</h3>
@@ -18,173 +10,174 @@ const additionalHtml = `
 <h3>Описание испытания</h3>
 <p>Как проходит испытание.</p>`;
 
-const monsterTable = `
+const table = (head, rows) => `
 <table><tbody>
-  <tr><th>Монстр</th><th>Количество</th></tr>
-  <tr><td>Хиличурл</td><td>2</td></tr>
-  <tr><td>Стрелок</td><td>1</td></tr>
-  <tr><td>Маг</td><td>1</td></tr>
-  <tr><td>Страж</td><td>1</td></tr>
+  <tr>${head.map((cell) => `<th>${cell}</th>`).join("")}</tr>
+  ${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("\n  ")}
 </tbody></table>`;
 
-const pageHtml = `<!doctype html><html><head><title>Сад Сесилии - Genshin Impact - HoYoWiki</title></head>
+const monsterTable = table(["Монстр", "Количество"], [["Хиличурл", 2], ["Стрелок", 1], ["Маг", 1], ["Страж", 1]]);
+
+const TRIALS = [20001, "Испытания", "Пройдите испытание и победите врагов."];
+const RECOMMENDED = [20002, "Рекомендуемые элементы", "Пиро, Гидро, Электро."];
+const MONSTERS = [20003, "Список монстров", monsterTable];
+const LOCATION = [20004, "Местоположение", "Мондштадт, Вольфендом."];
+const CHALLENGE = [TRIALS, RECOMMENDED, MONSTERS, LOCATION];
+
+const gallery = JSON.stringify({
+  list: [1, 2, 3].map((key) => ({ key: String(key), img: `https://example.com/${key}.png`, imgDesc: "" }))
+});
+
+function domainArticle({ id, name, type, attributes, additional, sections }) {
+  const describe = `${type} в Мондштадте.`;
+  const module = (moduleId, title, html) => `
+  <div class="genshin-entry-child-page-module" id="${moduleId}">
+    <div class="entry-common-module-title">${title}</div>
+    <div class="et-custom-editor">${html}</div>
+  </div>`;
+  const html = `<!doctype html><html><head><title>${name} - Genshin Impact - HoYoWiki</title></head>
 <body>
-<div class="breadcrumb">Главная / Подземелье / Сад Сесилии</div>
+<div class="breadcrumb">Главная / Подземелье / ${name}</div>
 <main>
-  <div class="detail-header-common-describe">Подземелье воли в Мондштадте.</div>
-  <div class="genshin-entry-child-page-module" id="10177_baseInfo">
-    <div class="entry-common-module-title">Характеристики</div>
-    <div class="et-custom-editor">Тип: Подземелье воли. Регион: Мондштадт.</div>
-  </div>
-  <div class="genshin-entry-child-page-module" id="10178_gallery_character">
-    <div class="entry-common-module-title">Галерея</div>
-    <div class="et-custom-editor">
-      <img src="https://example.com/1.png" class="gallery-item">
-      <img src="https://example.com/2.png" class="gallery-item">
-      <img src="https://example.com/3.png" class="gallery-item">
-    </div>
-  </div>
-  <div class="genshin-entry-child-page-module" id="10181_drop_material">
-    <div class="entry-common-module-title">Трофеи</div>
-    <div class="et-custom-editor">Награды за прохождение подземелья.</div>
-  </div>
-  <div class="genshin-entry-child-page-module" id="10185_textual_research">
-    <div class="entry-common-module-title">Дополнительно</div>
-    <div class="et-custom-editor">${additionalHtml}</div>
-  </div>
-  <div class="genshin-entry-child-page-module" id="20001_customize">
-    <div class="entry-common-module-title">Испытания</div>
-    <div class="et-custom-editor">Пройдите испытание и победите врагов.</div>
-  </div>
-  <div class="genshin-entry-child-page-module" id="20002_customize">
-    <div class="entry-common-module-title">Рекомендуемые элементы</div>
-    <div class="et-custom-editor">Пиро, Гидро, Электро.</div>
-  </div>
-  <div class="genshin-entry-child-page-module" id="20003_customize">
-    <div class="entry-common-module-title">Список монстров</div>
-    <div class="et-custom-editor">${monsterTable}</div>
-  </div>
-  <div class="genshin-entry-child-page-module" id="20004_customize">
-    <div class="entry-common-module-title">Местоположение</div>
-    <div class="et-custom-editor">Мондштадт, Вольфендом.</div>
-  </div>
+  <div class="detail-header-common-describe">${describe}</div>${module(
+    "10177_baseInfo",
+    "Характеристики",
+    attributes.map(([key, value]) => `${key} ${value}.`).join(" ")
+  )}${module(
+    "10178_gallery_character",
+    "Галерея",
+    [1, 2, 3].map((key) => `<img src="https://example.com/${key}.png" class="gallery-item">`).join("\n      ")
+  )}${module("10181_drop_material", "Трофеи", "Награды за прохождение подземелья.")}${module(
+    "10185_textual_research",
+    "Дополнительно",
+    additional.html
+  )}${sections.map(([moduleId, title, body]) => module(`${moduleId}_customize`, title, body)).join("")}
 </main>
 </body></html>`;
+  const page = {
+    id,
+    name,
+    menu_name: "Подземелье",
+    desc: `<p>${describe}</p>`,
+    version: "1",
+    modules: [
+      { id: "10177", name: "Характеристики", components: [{ component_id: "baseInfo", data: baseInfoData(attributes) }] },
+      { id: "10178", name: "Галерея", components: [{ component_id: "gallery_character", data: gallery }] },
+      { id: "10181", name: "Трофеи", components: [{ component_id: "drop_material", data: dropMaterialData(["Награды за прохождение подземелья."]) }] },
+      { id: "10185", name: "Дополнительно", components: [{ component_id: "textual_research", data: additional.data }] }
+    ]
+  };
+  return { id, html, page };
+}
 
-const apiPage = {
-  id: entryId,
-  name: "Сад Сесилии",
-  menu_name: "Подземелье",
-  desc: "<p>Подземелье воли в Мондштадте.</p>",
-  version: "1",
-  modules: [
-    { id: "10177", name: "Характеристики", components: [{ component_id: "baseInfo", data: JSON.stringify({ list: [] }) }] },
-    { id: "10178", name: "Галерея", components: [{ component_id: "gallery_character", data: JSON.stringify({ list: [
-      { key: "1", img: "https://example.com/1.png", imgDesc: "" },
-      { key: "2", img: "https://example.com/2.png", imgDesc: "" },
-      { key: "3", img: "https://example.com/3.png", imgDesc: "" }
-    ] }) }] },
-    { id: "10181", name: "Трофеи", components: [{ component_id: "drop_material", data: JSON.stringify({ list: [] }) }] },
-    { id: "10185", name: "Дополнительно", components: [{ component_id: "textual_research", data: JSON.stringify({ list: [] }) }] }
-  ]
+const oneRecord = (html) => ({ html, data: textualResearchData([["Дополнительно", html]]) });
+const inMondstadt = (type) => [["Тип:", type], ["Регион:", "Мондштадт"]];
+
+const COMMON = { Abstract: 10, "Характеристики": 10, "Галерея": 30, "Трофеи": 20 };
+
+const challengeDomain = (id, name, type, trials) => ({
+  article: { id, name, type, attributes: inMondstadt(type), additional: oneRecord(challengeNotes), sections: CHALLENGE },
+  totals: trials.points === 150 ? [350, 220] : [280, 180],
+  rows: {
+    "Дополнительно": 10,
+    "Испытания": trials,
+    "Рекомендуемые элементы": 20,
+    "Список монстров": { points: 80, qty: "4" },
+    "Местоположение": 20
+  }
+});
+
+const cases = {
+  will: challengeDomain("900001", "Сад Сесилии", "Подземелье воли", { points: 150, loc: 80 }),
+  blessing: challengeDomain("900002", "Сад благословения", "Подземелье благословения", { points: 80, loc: 40 }),
+  punishment: challengeDomain("900004", "Остров Наруками", "Подземелье наказания", { points: 80, loc: 40 }),
+  trounce: challengeDomain("900007", "Арена ужаса", "Trounce Domain", { points: 80, loc: 40 }),
+  forgery: challengeDomain("900008", "Кузня", "Domain of Forgery", { points: 150, loc: 80 }),
+  mastery: {
+    article: {
+      id: "900003",
+      name: "Святилище мастерства",
+      type: "Подземелье мастерства",
+      attributes: inMondstadt("Подземелье мастерства"),
+      additional: {
+        html: challengeNotes.replace(
+          "Как проходит испытание.",
+          "Как проходит испытание. По механике оно похоже на подземелье благословения, но это подземелье мастерства."
+        ),
+        data: JSON.stringify({ list: [{ title: "a" }, { title: "b" }, { title: "c" }] })
+      },
+      sections: CHALLENGE
+    },
+    totals: [370, 240],
+    rows: {
+      "Дополнительно": 30,
+      "Испытания": { points: 150, loc: 80 },
+      "Рекомендуемые элементы": 20,
+      "Список монстров": 80,
+      "Местоположение": 20
+    }
+  },
+  special: {
+    article: {
+      id: "900005",
+      name: "Храм Сокола",
+      type: "Особое подземелье",
+      attributes: inMondstadt("Особое подземелье"),
+      additional: oneRecord("<h3>Особенности испытания</h3><p>Особенности.</p>"),
+      sections: [
+        [10179, "Подробности", `<h3>Награды</h3>${table(["Награда", "Количество"], [["Камень Истока", 20], ["Мора", 1000], ["Опыт", 100], ["Артефакт", 1], ["Материал", 2]])}`],
+        [20002, "Рекомендуемые элементы", table(["Элемент", "Роль"], [["Пиро", "Урон"], ["Гидро", "Реакции"], ["Электро", "Контроль"], ["Крио", "Заморозка"]])],
+        MONSTERS,
+        LOCATION
+      ]
+    },
+    totals: [360, null],
+    rows: {
+      "Дополнительно": 10,
+      "Подробности": { points: 100, qty: "5", loc: 50 },
+      "Рекомендуемые элементы": 80,
+      "Список монстров": 80,
+      "Местоположение": 20
+    }
+  },
+  quest: {
+    article: {
+      id: "900006",
+      name: "Храм Волка",
+      type: "Сюжетное подземелье",
+      attributes: [["Тип:", "Сюжетное подземелье"], ["Задание:", "Полоса препятствий"]],
+      additional: oneRecord("Сведения о прохождении."),
+      sections: [RECOMMENDED, [20005, "Пробные персонажи", "Путешественник, Эмбер, Кэйа."]]
+    },
+    totals: [120, 100],
+    rows: { "Дополнительно": 10, "Рекомендуемые элементы": 20, "Пробные персонажи": 20 }
+  }
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const number = (value) => Number(value) || 0;
+const failures = [];
 
-await context.route(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}**`, (route) =>
-  route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: pageHtml })
-);
-await context.route(
-  "https://sg-act-public-api.hoyolab.com/hoyowiki/genshin/wapi/entry_page_v2**",
-  (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ retcode: 0, message: "OK", data: { page: apiPage } })
-    })
-);
-await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
-  route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ retcode: 0, message: "OK", data: { user_info: { uid: "" } } })
-  })
-);
+for (const [name, item] of Object.entries(cases)) {
+  const { id, html, page } = domainArticle(item.article);
+  const result = asAttributes(articleRead({ id, lang: "ru-ru", html, pageFor: () => withPageModules(page, html) }));
+  const check = (actual, expected, what) => {
+    if (expected != null && actual !== expected) failures.push(`${name}: ${what}: ${actual}, expected ${expected}`);
+  };
+  check(number(result.totals[0]), item.totals[0], "original total");
+  check(number(result.totals[1]), item.totals[1], "localization total");
+  for (const [title, expected] of Object.entries({ ...COMMON, ...item.rows })) {
+    const row = result.modules.find((module) => module.title === title)?.rows?.[0];
+    if (!row) {
+      failures.push(`${name}: no row for ${title}`);
+      continue;
+    }
+    const want = typeof expected === "number" ? { points: expected } : expected;
+    check(number(row.points), want.points, `${title} points`);
+    check(row.qty, want.qty, `${title} quantity`);
+    check(want.loc == null ? null : number(row.loc), want.loc, `${title} localization`);
+  }
+  if (!failures.some((line) => line.startsWith(`${name}:`))) console.log(`${name}: OK`);
+}
 
-const page = await context.newPage();
-const pageErrors = [];
-page.on("pageerror", (error) => pageErrors.push(error.message));
-await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await page.waitForTimeout(1200);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(300);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForFunction(
-  () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod"),
-  { timeout: 30000 }
-);
-await page.waitForTimeout(1500);
-
-const result = await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root").shadowRoot;
-  const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((item) => item.innerText);
-  const modules = [...root.querySelectorAll(".hwgc-rw-mod")].map((card) => ({
-    title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-    rows: [...card.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-      name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-      qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-      points: row.querySelector(".hwgc-rw-points")?.innerText || ""
-    }))
-  }));
-  return { totals, modules };
-});
-
-console.log(JSON.stringify(result, null, 2));
-
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
-const moduleByName = (name) => result.modules.find((module) => module.title === name);
-const points = (name) => number(moduleByName(name)?.rows?.[0]?.points);
-
-assert.equal(number(result.totals[0]), 350, "оригинал должен быть 350");
-assert.equal(number(result.totals[1]), 220, "локализация должна быть 220");
-
-assert.equal(points("Abstract"), 10, "Abstract должен быть 10");
-assert.equal(points("Характеристики"), 10, "Attributes должен быть 10");
-assert.equal(points("Галерея"), 30, "Галерея: 3 картинки × 10");
-assert.equal(points("Трофеи"), 20, "Трофеи: 20");
-assert.equal(points("Дополнительно"), 10, "Дополнительно: 10 за модуль");
-assert.equal(points("Испытания"), 150, "Испытания: 150");
-assert.equal(points("Рекомендуемые элементы"), 20, "Рекомендуемые элементы: 20");
-assert.equal(points("Список монстров"), 80, "Список монстров: 4 строки × 20");
-assert.equal(points("Местоположение"), 20, "Местоположение: 20");
-
-const monster = moduleByName("Список монстров");
-assert.equal(monster?.rows?.[0]?.qty, "4", "список монстров: 4 строки данных без шапки");
-
-assert.deepEqual(pageErrors, [], `ошибки страницы: ${pageErrors.join("; ")}`);
-await context.close();
+assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
 console.log("domain rules OK");

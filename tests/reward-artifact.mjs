@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { nodeRoutes, panelRows } from "./helpers/node-article.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-artifact-"));
 const separateEntry = "902101";
 const sameRowEntry = "902102";
 
@@ -21,7 +15,6 @@ const separateRowsHtml = `
     <tr><td>${character("Мидзуки", 1002)}</td><td>Тоже подходит.</td></tr>
   </tbody></table>`;
 
-// Three characters in one table row: the row is paid once, not per character.
 const sameRowHtml = `
   <table><tbody>
     <tr><td>Characters</td><td>Reason</td></tr>
@@ -87,22 +80,7 @@ const englishPage = (entryId, recommendationsName) => ({
   ]
 });
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) => {
   const url = new URL(route.request().url());
@@ -154,38 +132,7 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
 
 async function readReward(entryId, lang) {
   await context.addCookies([{ name: "mi18nLang", value: lang, domain: ".hoyolab.com", path: "/" }]);
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=${lang}`, {
-    waitUntil: "domcontentloaded",
-    timeout: 60000
-  });
-  await page.waitForTimeout(1800);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(400);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForTimeout(3000);
-  const result = await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-    return {
-      rows: [...root.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-        name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-        qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-        points: number(row.querySelector(".hwgc-rw-points")?.innerText),
-        loc: number(row.querySelector(".hwgc-rw-loc")?.innerText)
-      }))
-    };
-  });
-  await page.close();
-  assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
+  const result = panelRows(await context.read(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=${lang}`));
   return result;
 }
 
@@ -255,5 +202,4 @@ assert.equal(
   `one row localization is 40: ${JSON.stringify(sameRowRecommendations)}`
 );
 
-await context.close();
 console.log("artifact rewards OK");

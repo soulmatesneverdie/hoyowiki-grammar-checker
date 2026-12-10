@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-audit-unchanged-"));
 const entryId = "900906";
 const auditId = "unchangedaudit1";
 
@@ -61,21 +54,11 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
+const { context, worker } = await launchExtension({
+  name: "audit-unchanged",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
 await worker.evaluate(async (id) => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
   await chrome.storage.local.set({
     translationChecklist: {
       by_entry: {
@@ -139,16 +122,7 @@ await tab.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await tab.waitForTimeout(1200);
-await tab.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await tab.waitForTimeout(300);
-await tab.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
+await openRewardPanel(tab);
 await tab.waitForFunction(
   () => {
     const root = document.querySelector("#hwgc-root")?.shadowRoot;
@@ -162,7 +136,7 @@ const result = await tab.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
   const danger = root.querySelector(".hwgc-rw-warning-danger");
   return {
-    total: root.querySelector("[data-rw='summary'] .hwgc-rw-total")?.innerText || "",
+    total: root.querySelector("[data-rw='summary'] .hwgc-rw-total")?.getAttribute("data-rw-min"),
     banner: root.querySelector("[data-rw='banner']")?.innerText || "",
     danger: danger
       ? {
@@ -172,13 +146,13 @@ const result = await tab.evaluate(() => {
       : null,
     rows: [...root.querySelectorAll(".hwgc-rw-mod.audit")].map((card) => ({
       title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-      points: card.querySelector(".hwgc-rw-points")?.innerText || ""
+      points: card.querySelector(".hwgc-rw-points")?.getAttribute("data-rw-score") || ""
     }))
   };
 });
 console.log("AUDIT", JSON.stringify(result));
 
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
+const number = (value) => Number(value) || 0;
 assert.equal(number(result.total), 0, `в неизменённой статье награда должна быть 0: ${result.total}`);
 assert.ok(
   !result.rows.some((row) => /Диалог/i.test(row.title) && number(row.points) > 0),
@@ -186,8 +160,7 @@ assert.ok(
 );
 assert.match(
   result.banner,
-  /Ширина колонок изменена/,
-  `нет предупреждения о колонках в аудите: ${result.banner}`
+  /^• Обнаружены неравные колонки в таблицах: Подробности\. Проверьте, не изменена ли ширина колонок вручную\.$/m
 );
 assert.ok(
   result.danger,
@@ -199,8 +172,6 @@ assert.match(
   `у предупреждения аудита нет красного фона: ${result.danger.background}`
 );
 
-// The moderator's score dialog on an unchanged article: any positive score is
-// above the expected 0 and must warn immediately.
 await tab.evaluate(() => {
   const holder = document.createElement("div");
   holder.innerHTML = `
@@ -244,7 +215,7 @@ const siteWarning = await tab.evaluate(() => {
 console.log("SITE WARNING", JSON.stringify(siteWarning));
 assert.match(
   siteWarning,
-  /На сайте выбрана награда 500/,
+  /^• На сайте выбрано 500, это выше ожидаемой награды\.$/m,
   `нет предупреждения о завышенной награде: ${siteWarning}`
 );
 assert.match(
@@ -257,7 +228,6 @@ assert.ok(
   `в предупреждении остался процент: ${siteWarning}`
 );
 
-// Lowering the score to the expected 0 removes the warning.
 await tab.evaluate(() => {
   document.querySelector("#audit-total").textContent = "0";
   const input = document.querySelector(".ed-scores-pop input");

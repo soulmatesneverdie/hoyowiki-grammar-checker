@@ -12,7 +12,7 @@ HoYoWiki Reward Check
 ## Short description (up to 132 characters)
 
 ```text
-Reward calculator for Genshin Impact HoYoWiki edits with Rewards 2.2 rules, lore and media, plus text checks.
+Reward calculator for Genshin Impact HoYoWiki edits: sections, lore and media, plus text checks.
 ```
 
 ## Detailed description
@@ -22,7 +22,7 @@ Calculates the reward for editing Genshin Impact articles on HoYoWiki and checks
 
 REWARD CALCULATION
 
-• Rewards 2.2 rates per section, image, table, row, media entry and dialogue.
+• Reward rates per section, image, table, row, media entry and dialogue.
 • Three modes: first-time editing, adding content, error correction.
 • “Whole article” and “Current edit” views show the value of every module and every change.
 • Writer mode: points are given only for confirmed edits — “Edit” → change → “Confirm”. Accidental changes and language loading are ignored.
@@ -51,8 +51,7 @@ INTERFACE
 
 LANGUAGES
 
-• Interface in 15 HoYoWiki languages: English, Russian, German, Spanish, French, Indonesian, Japanese, Korean, Portuguese, Thai, Vietnamese, Turkish, Simplified and Traditional Chinese, Italian.
-• The interface language follows the page automatically: an English article shows no Russian words.
+• Interface in English and Russian, after the page language; rewards are estimated for articles in all 15 HoYoWiki languages.
 • Grammar and spelling checks support Russian and English.
 
 PRIVACY

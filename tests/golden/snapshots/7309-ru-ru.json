@@ -1,0 +1,70 @@
+{
+ "entry": "7309-ru-ru",
+ "rows": [
+  {
+   "module": "Abstract",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/teyvats-resources/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Характеристики",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/teyvats-resources/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Награды",
+   "ruleId": "resource-currency-0",
+   "qty": 7,
+   "min": 70,
+   "max": 70,
+   "locMin": 70,
+   "locMax": 70
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Сокровищница мириад мелодий",
+   "ruleId": "resource-currency-1",
+   "qty": 22,
+   "min": 220,
+   "max": 220,
+   "locMin": 220,
+   "locMax": 220
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Связанные предметы",
+   "ruleId": "resource-currency-2",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 320,
+   "max": 320
+  },
+  "loc": {
+   "min": 320,
+   "max": 320
+  }
+ }
+}

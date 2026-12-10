@@ -1,16 +1,8 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-lore-sections-"));
+import { asAttributes, nodeRoutes } from "./helpers/node-article.mjs";
 
 const scenarios = {
-  // Moon-Prayer Night: Events is a lore section, the sheet reward is 2100.
   "9096": {
     name: "Moon-Prayer Night",
     html: `<!doctype html><html><body>
@@ -36,7 +28,6 @@ const scenarios = {
       }
     ]
   },
-  // Mondstadt Archon Quests: two lore rows (1000 + 1400) are summed.
   "3796": {
     name: "Mondstadt Archon Quests",
     html: `<!doctype html><html><body>
@@ -63,7 +54,6 @@ const scenarios = {
       }
     ]
   },
-  // Hiisi Island: separate "Subareas" (3000) and "Lore" (3100) rewards.
   "8826": {
     name: "Hiisi Island",
     html: `<!doctype html><html><body>
@@ -107,22 +97,7 @@ const scenarios = {
   }
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 await context.addCookies([
   { name: "mi18nLang", value: "en-us", domain: ".hoyolab.com", path: "/" }
 ]);
@@ -168,50 +143,21 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
   })
 );
 
-const page = await context.newPage();
-const pageErrors = [];
-page.on("pageerror", (error) => pageErrors.push(error.message));
-
+let current = "";
 async function openReward(id) {
-  await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${id}`, {
-    waitUntil: "domcontentloaded",
-    timeout: 60000
-  });
-  await page.waitForTimeout(2400);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForTimeout(1800);
+  current = `https://wiki.hoyolab.com/pc/genshin/entry/${id}`;
 }
 
 async function read() {
-  return page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root").shadowRoot;
-    return {
-      totals: [...root.querySelectorAll(".hwgc-rw-total")].map((item) => item.innerText),
-      modules: [...root.querySelectorAll(".hwgc-rw-mod")].map((card) => ({
-        title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-        rows: [...card.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-          name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-          points: row.querySelector(".hwgc-rw-points")?.innerText || ""
-        }))
-      }))
-    };
-  });
+  return asAttributes(await context.read(current));
 }
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
+const number = (value) => Number(value) || 0;
 
 await openReward("9096");
 const moon = await read();
 console.log("MOON", JSON.stringify(moon));
-assert.ok(number(moon.totals[0]) >= 2100, `Events lore reward: ${moon.totals[0]}`);
-assert.ok(number(moon.totals[1]) >= 2100, `Events lore localization: ${moon.totals[1]}`);
+assert.equal(number(moon.totals[0]), 2100, `Events lore reward: ${moon.totals[0]}`);
+assert.equal(number(moon.totals[1]), 2100, `Events lore localization: ${moon.totals[1]}`);
 const events = moon.modules.find((module) => /Events/i.test(module.title));
 assert.ok(events, "Events module is missing");
 assert.equal(number(events.rows[0]?.points), 2100, "Events must use the Lore sheet value");
@@ -235,8 +181,6 @@ const lore = hiisi.modules.find((module) => /Lore/i.test(module.title));
 assert.ok(locations && lore, "Locations/Lore modules are missing");
 assert.equal(number(locations.rows[0]?.points), 3000, "Subareas reward must be 3000");
 assert.equal(number(lore.rows[0]?.points), 3100, "Lore reward must be 3100");
-assert.ok(number(hiisi.totals[0]) >= 6100, `Hiisi total: ${hiisi.totals[0]}`);
+assert.equal(number(hiisi.totals[0]), 6100, `Hiisi total: 3000 + 3100, got ${hiisi.totals[0]}`);
 
-assert.deepEqual(pageErrors, [], `page errors: ${pageErrors.join("; ")}`);
-await context.close();
 console.log("lore sections OK");

@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { nodeContext, openEditor, readReward, routeEditor } from "./helpers/node-editor.mjs";
+
+const entryId = "900934";
+const card = (epId, name, icon) => ({ ep_id: epId, icon, amount: 0, name, menuId: "2", _menuId: "2" });
+const attributes = (cards) => ({
+  list: [
+    { key: "Имя:", value: ["<p>Записи историй: Кадзуха</p>"], id: "baseInfo28503" },
+    { key: "Персонаж:", value: cards[0], id: "baseInfo56433", isMaterial: true },
+    { key: "Связанный предмет:", value: cards[1], id: "baseInfo38707", isMaterial: true },
+    { key: "Версия выхода:", value: ["<p>5.4</p>"], id: "baseInfo30077" }
+  ]
+});
+const page = (data) => ({
+  id: entryId,
+  name: "Записи историй: Кадзуха",
+  desc: "",
+  version: "1",
+  menu_name: "Истории путешествий",
+  modules: [{ id: "10084", name: "Характеристики", components: [{ component_id: "baseInfo", data: JSON.stringify(data) }] }]
+});
+
+const stored = (item) => [`$[${JSON.stringify([item])}]$`];
+const published = page(
+  attributes([stored(card(22, "Кадзуха", "https://a/1.png")), stored(card(8772, "Путевой дневник", "https://a/2.png"))])
+);
+const forms = {
+  objects: attributes([
+    [card("22", "Кадзуха", "https://b/1.png")],
+    [card("8772", "Путевой дневник", "https://b/2.png")]
+  ]),
+  arrays: attributes([[[card(22, "Кадзуха", "")]], [[card(8772, "Путевой дневник", "")]]])
+};
+
+const context = nodeContext();
+await context.addCookies([{ name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }]);
+
+const failures = [];
+for (const [label, data] of Object.entries(forms)) {
+  await routeEditor(context, { draft: () => page(data), published: () => published });
+  const { page: tab, errors } = await openEditor(context, entryId);
+  const reward = await readReward(tab);
+  console.log(label.toUpperCase(), reward.original, JSON.stringify(reward.rows));
+  if (reward.original !== 0) failures.push(`${label}: ${reward.original} ${JSON.stringify(reward.rows)}`);
+  assert.deepEqual(errors, [], `ошибки страницы: ${errors.join("; ")}`);
+  await tab.close();
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+}
+
+await routeEditor(context, {
+  draft: () =>
+    page(attributes([[card("23", "Венти", "")], [card("8772", "Путевой дневник", "")]])),
+  published: () => published
+});
+{
+  const { page: tab } = await openEditor(context, entryId);
+  const reward = await readReward(tab);
+  console.log("CHANGED", reward.original, JSON.stringify(reward.rows));
+  assert.equal(reward.original, 10, `другой персонаж: правка характеристик 10: ${JSON.stringify(reward.rows)}`);
+  await tab.close();
+}
+
+await context.close();
+assert.deepEqual(failures, [], `неизменённые характеристики оплачены:\n${failures.join("\n")}`);
+console.log("editor attributes unchanged OK");

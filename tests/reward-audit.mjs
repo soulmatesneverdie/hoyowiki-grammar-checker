@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-audit-"));
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
 const auditId = "testaudit123456";
 const entryId = "13739";
@@ -28,11 +20,13 @@ const newGallery = JSON.stringify({
     { key: "C", img: "https://example.com/c.png", imgDesc: "" }
   ]
 });
+const relation = (name, epid) =>
+  `<tr><td><p><custom-entry name="${name}" epid="${epid}" amount="0" displaystyle="card"></custom-entry></p></td><td><p>Старый друг, с которым ${name} путешествовал.</p></td></tr>`;
 const oldCustom = JSON.stringify({
-  data: `<h3>Связи</h3><p><custom-entry name="Rel A" epid="1" amount="0"></custom-entry></p><h3>Связанные задания</h3><p><custom-entry name="Quest A" epid="2" amount="0"></custom-entry></p>`
+  data: `<h3>Связи</h3><table><tbody>${relation("Rel A", 1)}</tbody></table><h3>Связанные задания</h3><p><custom-entry name="Quest A" epid="2" amount="0"></custom-entry></p>`
 });
 const newCustom = JSON.stringify({
-  data: `<h3>Связи</h3><p><custom-entry name="Rel A" epid="1" amount="0"></custom-entry><custom-entry name="Rel B" epid="3" amount="0"></custom-entry></p><h3>Связанные задания</h3><p><custom-entry name="Quest A" epid="2" amount="0"></custom-entry><custom-entry name="Quest B" epid="4" amount="0"></custom-entry></p><h3>Связанные предметы</h3><p><custom-entry name="Item A" epid="5" amount="0"></custom-entry></p>`
+  data: `<h3>Связи</h3><table><tbody>${relation("Rel A", 1)}${relation("Rel B", 3)}</tbody></table><h3>Связанные задания</h3><p><custom-entry name="Quest A" epid="2" amount="0"></custom-entry><custom-entry name="Quest B" epid="4" amount="0"></custom-entry></p><h3>Связанные предметы</h3><p><custom-entry name="Item A" epid="5" amount="0"></custom-entry></p>`
 });
 
 function makePage(name, version, gallery, custom) {
@@ -87,22 +81,9 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "audit",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/audit/**", (route) =>
@@ -145,18 +126,7 @@ await page.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await page.waitForTimeout(900);
-
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(300);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-
+await openRewardPanel(page);
 await page.waitForFunction(
   () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
   { timeout: 30000 }
@@ -166,13 +136,13 @@ await page.waitForTimeout(500);
 const result = await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
   return {
-    total: root.querySelector(".hwgc-rw-total")?.innerText || "",
+    total: root.querySelector(".hwgc-rw-total")?.getAttribute("data-rw-min"),
     sub: root.querySelector("[data-rw='sub']")?.innerText || "",
     banner: root.querySelector(".hwgc-rw-banner")?.innerText || "",
     modules: [...root.querySelectorAll(".hwgc-rw-mod.audit")].map((card) => ({
       title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
       type: card.querySelector("[data-rw-audit-type]")?.value || "",
-      score: card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.innerText || "",
+      score: card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.getAttribute("data-rw-score") || "",
       delta: card.querySelector(".hwgc-rw-counts")?.innerText || "",
       samples: card.querySelector(".hwgc-rw-audit-samples")?.innerText || "",
       sections: [...card.querySelectorAll(".hwgc-rw-audit-section")].map(
@@ -190,10 +160,14 @@ assert.ok(gallery, "не найден модуль Галерея");
 assert.ok(details, "не найден модуль Подробности");
 assert.equal(gallery.type, "AddNewContent", "Галерея должна быть AddNewContent");
 assert.equal(Number(gallery.score), 10, "одно новое изображение = 10");
-assert.ok(Number(details.score) >= 10, "добавленные записи должны давать баллы");
+assert.equal(
+  Number(details.score),
+  60,
+  `Подробности: связь 30 + связанные предметы 20 + правка заданий 10, получено ${details.score}`
+);
 assert.ok(
-  result.total.includes("80"),
-  `итог должен быть 80 (10 за изображение + 30 + 20 + 20 за разделы), получено ${result.total}`
+  Number(result.total) === 70,
+  `итог должен быть 70 (10 за изображение + 30 за связь + 10 за правку заданий + 20 за предметы), получено ${result.total}`
 );
 assert.ok(
   details.sections.some((section) => section.includes("Связи")),
@@ -209,6 +183,5 @@ assert.ok(
 );
 assert.ok(result.banner.includes("Опубликованная версия") === false, "старая версия не должна считаться пустой");
 
-await page.screenshot({ path: path.resolve(__dirname, "reward-audit.png") });
 await context.close();
 console.log("audit reward OK");

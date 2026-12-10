@@ -1,0 +1,81 @@
+{
+ "entry": "8845-en-us",
+ "rows": [
+  {
+   "module": "Abstract",
+   "included": true,
+   "name": "Icons & Description",
+   "ruleId": "abstract-change",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Attributes",
+   "included": true,
+   "name": "Attributes",
+   "ruleId": "edit-attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Quest Information",
+   "included": true,
+   "name": "Properties",
+   "ruleId": "2.2/quests/properties",
+   "qty": 1,
+   "min": 50,
+   "max": 50,
+   "locMin": 30,
+   "locMax": 30
+  },
+  {
+   "module": "Quest Information",
+   "included": true,
+   "name": "Starting Location / Additional Location",
+   "ruleId": "2.2/quests/starting-location+additional-location",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Quest Information",
+   "included": true,
+   "name": "Quest objectives",
+   "ruleId": "2.2/quests/quest-objectives",
+   "qty": 1,
+   "min": 10,
+   "max": 50,
+   "locMin": 10,
+   "locMax": 50
+  },
+  {
+   "module": "Quest Guide",
+   "included": true,
+   "name": "Walkthrough",
+   "ruleId": "quest-walkthrough",
+   "qty": 9,
+   "min": 450,
+   "max": 450,
+   "locMin": 360,
+   "locMax": 360
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 550,
+   "max": 590
+  },
+  "loc": {
+   "min": 430,
+   "max": 470
+  }
+ }
+}

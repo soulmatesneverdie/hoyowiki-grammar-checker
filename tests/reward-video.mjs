@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { nodeRoutes } from "./helpers/node-article.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-reward-video-"));
 const entryId = "11162";
 
 const video = (id) => ({
@@ -59,22 +53,7 @@ const apiPage = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 await context.addCookies([
   { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
 ]);
@@ -100,53 +79,21 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
   })
 );
 
-const page = await context.newPage();
-const errors = [];
-page.on("pageerror", (error) => errors.push(error.message));
-await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await page.waitForTimeout(1800);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(400);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForTimeout(2200);
-
-const result = await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  if (!root) return null;
-  const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-  const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((node) => ({
-    cls: node.className,
-    value: number(node.innerText)
-  }));
-  const card = [...root.querySelectorAll(".hwgc-rw-mod")].find(
-    (module) => (module.querySelector(".hwgc-rw-mod-title")?.innerText || "").trim() === "Видео"
-  );
+const read = await context.read(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`);
+const result = (() => {
+  const card = read.modules.find((module) => module.title === "Видео");
   return {
-    original: (totals.find((t) => !/\bloc\b/.test(t.cls)) || {}).value || 0,
-    localization: (totals.find((t) => /\bloc\b/.test(t.cls)) || {}).value || 0,
+    original: read.original,
+    localization: read.localization,
     card: card
       ? {
-          counts: card.querySelector(".hwgc-rw-counts")?.innerText || "",
-          points: number(card.querySelector(".hwgc-rw-points")?.innerText),
-          loc: number(card.querySelector(".hwgc-rw-loc")?.innerText),
-          rows: [...card.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-            name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-            qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-            points: number(row.querySelector(".hwgc-rw-points")?.innerText)
-          }))
+          points: card.rows[0] ? card.rows[0].points : 0,
+          loc: card.rows[0] ? card.rows[0].loc : 0,
+          rows: card.rows.map((row) => ({ name: row.name, qty: String(row.qty), points: row.points }))
         }
       : null
   };
-});
+})();
 
 console.log("REWARD VIDEO", JSON.stringify(result));
 assert.ok(result?.card, "нет карточки Видео");
@@ -164,7 +111,5 @@ assert.ok(
   result.card.rows.some((row) => /Video/i.test(row.name) && row.qty === String(totalVideos)),
   `нет строки Video Collection с количеством ${totalVideos}: ${JSON.stringify(result.card.rows)}`
 );
-assert.deepEqual(errors, [], `ошибки страницы: ${errors.join("; ")}`);
 
-await context.close();
 console.log("reward video OK");

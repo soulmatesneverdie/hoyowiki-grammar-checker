@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-ui-language-"));
 const entryId = "900801";
 
 const bodyText =
@@ -45,22 +39,9 @@ const apiPage = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  locale: "ru-RU",
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: true, spelling: true, terms: true });
+const { context, worker } = await launchExtension({
+  name: "ui-language",
+  settings: { autoCheck: false, grammar: true, spelling: true, terms: true }
 });
 await context.addCookies([
   { name: "mi18nLang", value: "en-us", domain: ".hoyolab.com", path: "/" }
@@ -83,7 +64,6 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
     body: JSON.stringify({ retcode: 0, message: "OK", data: { user_info: { uid: "" } } })
   })
 );
-// Slow LanguageTool down so the loading state can be observed.
 await context.route("https://api.languagetool.org/**", async (route) => {
   await new Promise((resolve) => setTimeout(resolve, 1200));
   await route.continue();
@@ -146,7 +126,7 @@ await page.waitForTimeout(400);
 
 const beforeCheck = await panelText();
 assertNoCyrillic(beforeCheck, "check view before a run");
-for (const label of ["Errors:", "Warnings:", "Suggestions:", "Grammar", "Terms", "Spelling"]) {
+for (const label of ["Grammar", "Terms", "Spelling"]) {
   assert.ok(beforeCheck.includes(label), `missing English label “${label}”: ${beforeCheck.slice(0, 400)}`);
 }
 
@@ -179,36 +159,27 @@ await page.waitForFunction(
   () => {
     const root = document.querySelector("#hwgc-root")?.shadowRoot;
     if (!root) return false;
-    if (root.querySelector(".hwgc-issue")) return true;
-    const status = root.querySelector(".hwgc-status, [data-role='status']")?.textContent || "";
-    return /\d+\s+(issue|issues)/.test(status);
+    return Boolean(root.querySelector(".hwgc-issue"));
   },
   { timeout: 40000 }
 ).catch(() => {});
 
 const afterCheck = await panelText();
 assertNoCyrillic(afterCheck, "check view after a run");
-const status = await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  return root?.querySelector("[data-role='status']")?.textContent || "";
-});
-assert.match(status, /\d+\s+(issue|issues)/, `status must use English units: ${status}`);
 
 const issues = await page.evaluate(() => {
   const root = document.querySelector("#hwgc-root")?.shadowRoot;
   return [...root.querySelectorAll(".hwgc-issue")].map((article) => ({
-    badge: article.querySelector(".hwgc-badge")?.textContent || "",
-    label: article.querySelector(".hwgc-sugg-label")?.textContent || ""
+    badge: article.querySelector(".hwgc-badge")?.textContent || ""
   }));
 });
-console.log("STATUS", JSON.stringify(status), "ISSUES", JSON.stringify(issues.slice(0, 4)));
+console.log("ISSUES", JSON.stringify(issues.slice(0, 4)));
 assert.ok(issues.length > 0, "the check produced no issues to verify the English labels");
 for (const issue of issues) {
   assert.ok(
     ["Grammar", "Spelling", "Terms"].includes(issue.badge),
     `unexpected issue badge: ${issue.badge}`
   );
-  if (issue.label) assert.equal(issue.label, "Replace:", `replacement label: ${issue.label}`);
 }
 
 const contexts = await page.evaluate(() => {

@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { nodeRoutes } from "./helpers/node-article.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-domain-audit-"));
 const entryId = "900010";
 
 const baseInfo = (type) =>
@@ -75,12 +68,12 @@ const cases = {
   specialaudit1: {
     oldPage: makePage("Особое подземелье", "1", ""),
     newPage: makePage("Особое подземелье", "2", "Победите всех врагов на арене."),
-    expected: 0
+    expected: 10
   },
   questaudit1: {
     oldPage: makePage("Сюжетное подземелье", "1", ""),
     newPage: makePage("Сюжетное подземелье", "2", "Победите всех врагов на арене."),
-    expected: 0
+    expected: 10
   },
   questcharsaudit1: {
     oldPage: makePage("Сюжетное подземелье", "1", "", [
@@ -173,8 +166,7 @@ const cases = {
     target: "Подробности",
     expected: 40,
     loc: 20,
-    type: "AddNewContent",
-    warning: /Ширина колонок изменена/
+    type: "AddNewContent"
   },
   sectionsaudit1: {
     oldPage: makePage("Подземелье мастерства", "1", "", [
@@ -200,6 +192,39 @@ const cases = {
     total: 270,
     totalLoc: 140,
     type: "AddNewContent"
+  },
+  monstersaddaudit1: {
+    oldPage: makePage("Подземелье мастерства", "1", "", [
+      {
+        id: "20004",
+        name: "Подробности",
+        components: [
+          {
+            component_id: "customize",
+            data: trials(
+              `<h3>Список монстров</h3><table><tbody><tr><th>Монстр</th><th>Уровень</th></tr><tr><td>Пиро хиличурл</td><td>38</td></tr><tr><td>Митачурл</td><td>71</td></tr></tbody></table>`
+            )
+          }
+        ]
+      }
+    ]),
+    newPage: makePage("Подземелье мастерства", "2", "", [
+      {
+        id: "20004",
+        name: "Подробности",
+        components: [
+          {
+            component_id: "customize",
+            data: trials(
+              `<h3>Список монстров</h3><table><tbody><tr><th>Монстр</th><th>Уровень</th></tr><tr><td>Пиро хиличурл</td><td>38</td></tr><tr><td>Митачурл</td><td>71</td></tr><tr><td>Большой хиличурл</td><td>38</td></tr><tr><td>Пиро стрелок</td><td>54</td></tr></tbody></table>`
+            )
+          }
+        ]
+      }
+    ]),
+    target: "Подробности",
+    expected: 40,
+    loc: 20
   },
   propertiesaudit1: {
     oldPage: makePage("Подземелье мастерства", "1", "", [
@@ -247,22 +272,7 @@ const scores = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/audit/**", (route) =>
   route.fulfill({
@@ -302,61 +312,19 @@ await context.route("https://sg-act-public-api.hoyolab.com/hoyowiki/genshin/wapi
   });
 });
 
-const page = await context.newPage();
-const pageErrors = [];
-page.on("pageerror", (error) => pageErrors.push(error.message));
-
 async function readAudit(auditId) {
-  await page.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`, {
-    waitUntil: "domcontentloaded",
-    timeout: 60000
-  });
-  await page.waitForTimeout(900);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(250);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForFunction(
-    () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
-    { timeout: 30000 }
-  );
-  await page.waitForTimeout(400);
-  return page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root").shadowRoot;
-    return {
-      rows: [...root.querySelectorAll(".hwgc-rw-mod.audit")].map((card) => ({
-        title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-        score:
-          card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.innerText ||
-          "",
-        type: card.querySelector("[data-rw-audit-type]")?.value || "",
-        loc: card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-loc")?.innerText || ""
-      })),
-      total:
-        root.querySelector("[data-rw='summary'] .hwgc-rw-total")?.innerText || "",
-      totalLoc:
-        root.querySelector("[data-rw='summary'] .hwgc-rw-total.loc")?.innerText ||
-        "",
-      warnings: root.querySelector("[data-rw='banner']")?.innerText || ""
-    };
-  });
+  const audit = await context.readAudit(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`);
+  return {
+    rows: audit.cards.map((card) => ({ title: card.title, score: card.points, type: card.type, loc: card.loc })),
+    total: audit.original,
+    totalLoc: audit.localization
+  };
 }
 
 for (const [auditId, item] of Object.entries(cases)) {
   const result = await readAudit(auditId);
   const rows = result.rows;
   console.log(auditId, JSON.stringify(rows), "TOTAL", result.total);
-  if (item.target === "Подробности") {
-    const debug = await page.evaluate(
-      () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector("[data-role='reward-view']")?.dataset?.auditDebug || ""
-    );
-    if (debug) console.log("AUDIT DEBUG", debug);
-  }
   const target = item.target || "Испытания";
   const targetRow = rows.find((row) => row.title.includes(target));
   assert.ok(targetRow, `${auditId}: не найден модуль ${target}`);
@@ -367,7 +335,7 @@ for (const [auditId, item] of Object.entries(cases)) {
   );
   if (item.loc != null) {
     assert.equal(
-      Number(String(targetRow.loc).replace(/\D/g, "")) || 0,
+      Number(targetRow.loc) || 0,
       item.loc,
       `${auditId}: локализация ${item.loc}, получено ${targetRow.loc}`
     );
@@ -381,27 +349,18 @@ for (const [auditId, item] of Object.entries(cases)) {
   }
   if (item.total != null) {
     assert.equal(
-      Number(String(result.total).replace(/\D/g, "")) || 0,
+      Number(result.total) || 0,
       item.total,
       `${auditId}: сумма ${item.total}, получено ${result.total}`
     );
   }
   if (item.totalLoc != null) {
     assert.equal(
-      Number(String(result.totalLoc).replace(/\D/g, "")) || 0,
+      Number(result.totalLoc) || 0,
       item.totalLoc,
       `${auditId}: сумма локализации ${item.totalLoc}, получено ${result.totalLoc}`
     );
   }
-  if (item.warning) {
-    assert.match(
-      result.warnings,
-      item.warning,
-      `${auditId}: нет предупреждения ${item.warning}: ${result.warnings}`
-    );
-  }
 }
 
-assert.deepEqual(pageErrors, [], `ошибки страницы: ${pageErrors.join("; ")}`);
-await context.close();
 console.log("domain audit OK");

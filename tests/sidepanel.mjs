@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-sidepanel-"));
+import { launchExtension } from "./helpers/extension.mjs";
 
 const articleHtml = `<!doctype html><html lang="en"><head><title>Side panel test</title></head>
 <body><main class="genshin-entry-page">
@@ -18,19 +10,16 @@ const articleHtml = `<!doctype html><html lang="en"><head><title>Side panel test
   <p>This sentence is written correctly and should not produce any issue at all.</p>
 </main></body></html>`;
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
+const { context, worker } = await launchExtension({
+  name: "sidepanel",
+  settings: {
+    autoCheck: false,
+    grammar: false,
+    spelling: true,
+    terms: false,
+    language: "auto"
+  }
 });
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
 const extensionId = worker.url().split("/")[2];
 const panelBehavior = await worker.evaluate(() => chrome.sidePanel.getPanelBehavior());
 assert.equal(
@@ -38,15 +27,6 @@ assert.equal(
   true,
   "иконка расширения должна открывать боковую панель"
 );
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({
-    autoCheck: false,
-    grammar: false,
-    spelling: true,
-    terms: false,
-    language: "auto"
-  });
-});
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) =>
   route.fulfill({
@@ -89,12 +69,13 @@ const initial = await panel.evaluate(() => {
     hasLogo: Boolean(shadow.querySelector(".hwgc-brand-logo")),
     hasPopout: Boolean(shadow.querySelector(".side-popout")),
     popoutTitle: shadow.querySelector(".side-popout")?.title || "",
-    views: [...shadow.querySelectorAll(".hwgc-view")].map((item) => item.innerText),
+    headVisible: Boolean(shadow.querySelector(".hwgc-head")?.checkVisibility()),
+    settingsVisible: Boolean(shadow.querySelector("[data-action='options']")?.checkVisibility()),
+    views: [...shadow.querySelectorAll(".hwgc-view")].filter((item) => item.checkVisibility()).map((item) => item.innerText),
     position: style ? style.position : "",
     width: style ? parseFloat(style.width) : 0
   };
 });
-await panel.screenshot({ path: path.resolve(__dirname, "sidepanel.png") });
 console.log("INITIAL", JSON.stringify(initial));
 assert.ok(/HoYoWiki Reward/i.test(initial.title), `неверный заголовок: ${initial.title}`);
 assert.ok(initial.hasLogo, "в заголовке нет логотипа HoYoWiki");
@@ -105,9 +86,9 @@ assert.equal(
   `на английской статье подсказка кнопки должна быть английской: ${initial.popoutTitle}`
 );
 assert.ok(/Reward|Награда/i.test(initial.titleText), `неверный текст вкладки: ${initial.titleText}`);
-assert.ok(initial.views.length >= 2, "в боковой панели нет вкладок");
-assert.equal(initial.views[0], "Reward", "кнопка награды должна быть первой");
-assert.equal(initial.views[1], "Check", "кнопка проверки должна быть второй");
+assert.equal(initial.headVisible, true);
+assert.equal(initial.settingsVisible, true);
+assert.deepEqual(initial.views, ["Reward", "Check"]);
 assert.equal(initial.position, "static", "стили панели не применились внутри боковой панели");
 assert.ok(initial.width > 300, "панель не растянулась на ширину боковой панели");
 
@@ -125,11 +106,10 @@ await panel.waitForFunction(
 const checked = await panel.evaluate(() => {
   const shadow = document.querySelector("#side-root").shadowRoot;
   return {
-    issues: [...shadow.querySelectorAll(".hwgc-issue")].map((item) => item.innerText),
-    status: shadow.querySelector("[data-role='status']")?.innerText || ""
+    issues: [...shadow.querySelectorAll(".hwgc-issue")].map((item) => item.innerText)
   };
 });
-console.log("CHECKED", JSON.stringify({ count: checked.issues.length, status: checked.status }));
+console.log("CHECKED", JSON.stringify({ count: checked.issues.length }));
 assert.ok(checked.issues.length > 0, "в боковой панели нет результатов проверки");
 assert.ok(
   checked.issues.some((text) => /recieve|beleive/i.test(text)),
@@ -157,7 +137,6 @@ assert.equal(
   "при открытой боковой панели плавающая панель не должна появляться"
 );
 
-// The small ⧉ button turns the docked panel into the in-page window.
 await panel.evaluate(() => {
   const shadow = document.querySelector("#side-root").shadowRoot;
   shadow.querySelector(".side-popout")?.click();

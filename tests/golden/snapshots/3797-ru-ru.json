@@ -1,0 +1,356 @@
+{
+ "entry": "3797-ru-ru",
+ "rows": [
+  {
+   "module": "Abstract",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/nation+affiliation/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Характеристики",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/nation+affiliation/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Галерея",
+   "included": true,
+   "name": "Gallery",
+   "ruleId": "edit-gallery-10",
+   "qty": 65,
+   "min": 650,
+   "max": 650,
+   "locMin": 650,
+   "locMax": 650
+  },
+  {
+   "module": "Видео",
+   "included": true,
+   "name": "Video Collection",
+   "ruleId": "2.2/nations+affiliation/video-collection",
+   "qty": 61,
+   "min": 610,
+   "max": 610,
+   "locMin": 610,
+   "locMax": 610
+  },
+  {
+   "module": "Дополнительно",
+   "included": true,
+   "name": "Additional Information",
+   "ruleId": "2.2/nations+affiliation/additional-information",
+   "qty": 7,
+   "min": 210,
+   "max": 210,
+   "locMin": 140,
+   "locMax": 140
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Персонажи",
+   "ruleId": "geography-rows-2",
+   "qty": 2,
+   "min": 40,
+   "max": 40,
+   "locMin": 20,
+   "locMax": 20
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Оружие",
+   "ruleId": "geography-rows-3",
+   "qty": 3,
+   "min": 60,
+   "max": 60,
+   "locMin": 30,
+   "locMax": 30
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Артефакты",
+   "ruleId": "geography-rows-4",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Боссы",
+   "ruleId": "geography-rows-5",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Развитие персонажей",
+   "ruleId": "geography-rows-6",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Возвышение оружия",
+   "ruleId": "geography-rows-7",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Улучшение талантов",
+   "ruleId": "geography-rows-8",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Местные легенды",
+   "ruleId": "geography-rows-9",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Враги",
+   "ruleId": "geography-rows-10",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Диковинки",
+   "ruleId": "geography-rows-11",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Дикие животные",
+   "ruleId": "geography-rows-12",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Деревья",
+   "ruleId": "geography-rows-13",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Инструменты и расходные предметы",
+   "ruleId": "geography-rows-14",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Материалы и ингредиенты",
+   "ruleId": "geography-rows-15",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Предметы приключений",
+   "ruleId": "geography-rows-16",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Символ города",
+   "ruleId": "geography-rows-17",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Книги",
+   "ruleId": "geography-rows-18",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Исторические личности",
+   "ruleId": "geography-rows-19",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Группы",
+   "ruleId": "geography-rows-20",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Праздники",
+   "ruleId": "geography-rows-21",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Области",
+   "ruleId": "geography-rows-22",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Связанные цивилизации",
+   "ruleId": "geography-rows-23",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Торговцы",
+   "ruleId": "geography-rows-24",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Задания Архонтов",
+   "ruleId": "geography-rows-25",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Подробности",
+   "included": true,
+   "name": "Карта",
+   "ruleId": "geography-rows-26",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Медиа",
+   "included": true,
+   "name": "Media",
+   "ruleId": "media-module",
+   "qty": 9,
+   "min": 450,
+   "max": 450,
+   "locMin": 360,
+   "locMax": 360
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 2500,
+   "max": 2500
+  },
+  "loc": {
+   "min": 2060,
+   "max": 2060
+  }
+ }
+}

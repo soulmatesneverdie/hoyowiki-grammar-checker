@@ -1,12 +1,5 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-gdocs-"));
+import { launchExtension } from "./helpers/extension.mjs";
+import { routeLanguageTool } from "./helpers/languagetool.mjs";
 
 const editorHtml = `<!doctype html>
 <html><head><title>Test Doc</title></head>
@@ -35,28 +28,18 @@ const exportHtml = `<!doctype html>
   <p>Primogem и примогемы, Ранг Приключений.</p>
 </body></html>`;
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1200, height: 900 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({
+const { context, worker } = await launchExtension({
+  name: "gdocs",
+  settings: {
     autoCheck: false,
     grammar: true,
     spelling: true,
     terms: true,
     language: "auto"
-  });
+  },
+  viewport: { width: 1200, height: 900 }
 });
+await routeLanguageTool(context);
 
 const page = await context.newPage();
 page.on("pageerror", (error) => console.log("PAGE ERROR", error.message));
@@ -107,17 +90,12 @@ const result = await page.evaluate(() => {
     title: root.querySelector("[data-role='title']")?.textContent,
     sub: root.querySelector("[data-role='sub']")?.textContent,
     cards: [...root.querySelectorAll(".hwgc-issue")].map((card) => ({
-      rule: card.querySelector(".hwgc-rule")?.textContent || "",
+      rule: card.getAttribute("data-rule") || "",
       message: card.querySelector(".hwgc-msg")?.textContent || "",
       context: card.querySelector(".hwgc-ctx")?.textContent || ""
     }))
   };
 });
-fs.writeFileSync(
-  path.resolve(__dirname, "gdocs-result.json"),
-  JSON.stringify(result, null, 2),
-  "utf8"
-);
 console.log("Google Docs panel:", result.title, "|", result.sub);
 for (const card of result.cards) {
   console.log(card.rule, "|", card.message, "|", card.context.slice(0, 150).replace(/\n/g, " "));
@@ -135,8 +113,8 @@ assert(
   "Не найдены/лишние опечатки в Google Docs (ожидалась одна карточка ×2)"
 );
 assert(
-  result.cards.some((card) => card.rule === "TERM_SLANG" && card.message.includes("примогемы")),
-  "Не найден термин-сленг в Google Docs"
+  result.cards.some((card) => card.rule === "HUNSPELL" && card.message.includes("примогемы")),
+  "Орфография не нашла «примогемы» в Google Docs"
 );
 console.log("Google Docs checks passed");
 
@@ -166,9 +144,7 @@ assert(
   `Google Docs: в поиск не подставлен фрагмент ошибки («${findState.value}»)`
 );
 console.log("Google Docs auto-find passed:", findState.value);
-await page.screenshot({ path: path.resolve(__dirname, "gdocs-panel.png") });
 
-// ---------------------------------------------------------------- fallback
 const page2 = await context.newPage();
 page2.on("pageerror", (error) => console.log("PAGE2 ERROR", error.message));
 await page2.route("https://docs.google.com/**", async (route) => {
@@ -228,7 +204,7 @@ await page2.waitForFunction(
 const fallbackCards = await page2.evaluate(() => {
   const root = document.querySelector("#hwgc-root")?.shadowRoot;
   return [...(root ? root.querySelectorAll(".hwgc-issue") : [])].map((card) => ({
-    rule: card.querySelector(".hwgc-rule")?.textContent || "",
+    rule: card.getAttribute("data-rule") || "",
     message: card.querySelector(".hwgc-msg")?.textContent || ""
   }));
 });

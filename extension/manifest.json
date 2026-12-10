@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HoYoWiki Reward Check",
-  "version": "1.11.38",
+  "version": "1.12.0",
   "description": "Reward calculator and text checker for Genshin Impact articles on HoYoWiki and Google Docs.",
   "minimum_chrome_version": "114",
   "permissions": [
@@ -61,11 +61,25 @@
         "vendor/nspell.bundle.js",
         "content/i18n.js",
         "content/content.js",
+        "content/scoring/sections.js",
+        "content/scoring/domain.js",
+        "content/scoring/firearm.js",
+        "content/scoring/core.js",
         "content/reward.js"
       ],
       "css": [
         "content/content.css"
       ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://wiki.hoyolab.com/*"
+      ],
+      "js": [
+        "content/editor-store.js"
+      ],
+      "world": "MAIN",
       "run_at": "document_idle"
     }
   ],
@@ -80,7 +94,6 @@
         "data/dictionaries/*.dic.txt",
         "data/rewards_rules_normalized.json",
         "data/reward_caps.json",
-        "data/translation_checklist.json",
         "data/ru_words-1.json",
         "data/ru_words-2.json",
         "icons/hoyowiki-logo.png",

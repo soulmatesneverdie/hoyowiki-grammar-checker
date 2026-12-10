@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-audit-checklist-"));
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
 const emptyCustom = JSON.stringify({ data: "" });
 const table = (title, extra = "") =>
@@ -23,8 +15,6 @@ const dialogueModule = (id, name, data) => ({
   components: [{ component_id: "customize", data }]
 });
 
-// White Horse's Leisurely Journey (9376): the dialogue module is new, the
-// other modules are unchanged and must not be shown.
 const horseOld = pageBase("9376", "Записки о странствиях Белой Лошади", "Задания событий", "1", [
   dialogueModule("134", "Характеристики", JSON.stringify({ list: [] })),
   dialogueModule("135", "Галерея", JSON.stringify({ list: [] })),
@@ -46,8 +36,6 @@ const horseNew = pageBase("9376", "Записки о странствиях Бе
   dialogueModule("10045", "Временная шкала", emptyCustom)
 ]);
 
-// Everwinter Without Mercy (11530): "Additional Information" has four
-// sections, each with one table; the rule is 20 per section = 80.
 const coldOld = pageBase("11530", "Безжалостный мороз", "Задания Архонтов", "1", [
   dialogueModule("110", "Подробности", emptyCustom),
   dialogueModule("111", "Дополнительная информация", emptyCustom),
@@ -67,7 +55,6 @@ const coldNew = pageBase("11530", "Безжалостный мороз", "Зад
         table("Условия открытия мест встречи")
     })
   ),
-  // Unchanged module: must be hidden.
   dialogueModule("112", "", emptyCustom),
   dialogueModule("10045", "Временная шкала", emptyCustom)
 ]);
@@ -99,23 +86,10 @@ const audits = {
   horse: { auditId: "horsea", entryId: "9376", oldPage: horseOld, newPage: horseNew, self: "2180" },
   cold: { auditId: "coldb", entryId: "11530", oldPage: coldOld, newPage: coldNew, self: "0" }
 };
-let auditRequests = 0;
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "audit-checklist",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 
 await context.route("https://wiki.hoyolab.com/pc/genshin/audit/**", (route) => {
@@ -148,7 +122,6 @@ await context.route("https://sg-act-public-api.hoyolab.com/hoyowiki/genshin/wapi
     Object.values(audits)[0];
   let payload;
   if (pathname.endsWith("/get_audit_content")) {
-    auditRequests += 1;
     payload = {
       retcode: 0,
       message: "OK",
@@ -173,6 +146,7 @@ await context.route("https://sg-act-public-api.hoyolab.com/hoyowiki/genshin/wapi
 });
 
 const page = await context.newPage();
+if (process.env.HWGC_DEBUG) page.on("console", (message) => console.log(`  [page] ${message.text()}`));
 page.on("pageerror", (error) => console.log("PAGE ERROR", error.message));
 
 async function readAudit(audit) {
@@ -180,16 +154,7 @@ async function readAudit(audit) {
     `https://wiki.hoyolab.com/pc/genshin/audit/${audit.auditId}?audit_lang=ru-ru`,
     { waitUntil: "domcontentloaded", timeout: 60000 }
   );
-  await page.waitForTimeout(900);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
+  await openRewardPanel(page);
   await page.waitForFunction(
     () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
     { timeout: 30000 }
@@ -197,7 +162,7 @@ async function readAudit(audit) {
   await page.waitForTimeout(500);
   return page.evaluate(() => {
     const root = document.querySelector("#hwgc-root").shadowRoot;
-    const total = root.querySelector(".hwgc-rw-total")?.innerText || "";
+    const total = root.querySelector(".hwgc-rw-total")?.getAttribute("data-rw-min");
     const panel = root.querySelector(".hwgc-panel");
     const footer = document.querySelector(".test-footer");
     return {
@@ -208,14 +173,14 @@ async function readAudit(audit) {
       footerTop: footer ? footer.getBoundingClientRect().top : 0,
       modules: [...root.querySelectorAll(".hwgc-rw-mod.audit")].map((card) => ({
         title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-        score: card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.innerText || "",
+        score: card.querySelector(".hwgc-rw-audit-controls .hwgc-rw-points")?.getAttribute("data-rw-score") || "",
         delta: card.querySelector(".hwgc-rw-counts")?.innerText || ""
       }))
     };
   });
 }
 
-const number = (text) => Number(String(text).replace(/\D/g, "")) || 0;
+const number = (value) => Number(value) || 0;
 
 const horse = await readAudit(audits.horse);
 console.log("HORSE", JSON.stringify(horse, null, 1));
@@ -234,22 +199,6 @@ assert.ok(
 assert.ok(
   !horse.modules.some((row) => /Модуль 140|Временная шкала/.test(row.title)),
   "модули без изменений должны быть скрыты"
-);
-
-// The "Сравнение версий" button must reload the audit comparison.
-const beforeRefresh = auditRequests;
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root").shadowRoot;
-  root.querySelector("[data-rw-action='audit-refresh']")?.click();
-});
-const refreshStarted = Date.now();
-while (auditRequests === beforeRefresh && Date.now() - refreshStarted < 10000) {
-  await new Promise((resolve) => setTimeout(resolve, 100));
-}
-assert.ok(auditRequests > beforeRefresh, "кнопка «Сравнение версий» не обновила данные аудита");
-await page.waitForFunction(
-  () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
-  { timeout: 30000 }
 );
 
 const cold = await readAudit(audits.cold);

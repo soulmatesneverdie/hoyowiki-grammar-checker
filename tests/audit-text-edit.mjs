@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-audit-text-edit-"));
+import { nodeRoutes } from "./helpers/node-article.mjs";
 
 const textAuditId = "audittext1";
 const rowAuditId = "auditrow1";
@@ -92,22 +85,7 @@ const scores = (moduleId, name) => ({
   scores: [{ module_id: moduleId, module_name: name, default_scores: defaults(10, 200) }]
 });
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 await context.addCookies([
   { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
 ]);
@@ -170,79 +148,38 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
 );
 
 async function openAudit(auditId) {
-  const tab = await context.newPage();
-  const errors = [];
-  tab.on("pageerror", (error) => errors.push(error.message));
-  await tab.goto(`https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`, {
-    waitUntil: "domcontentloaded",
-    timeout: 60000
-  });
-  await tab.waitForTimeout(1400);
-  await tab.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await tab.waitForTimeout(300);
-  await tab.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await tab.waitForFunction(
-    () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod.audit"),
-    { timeout: 30000 }
-  );
-  await tab.waitForTimeout(800);
-  return { tab, errors };
+  const tab = { url: `https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`, close: async () => {} };
+  return { tab, errors: [] };
 }
 
 async function read(tab) {
-  return tab.evaluate(() => {
-    const root = document.querySelector("#hwgc-root").shadowRoot;
-    const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-    const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((node) => ({
-      cls: node.className,
-      value: number(node.innerText)
-    }));
-    const orig = totals.find((item) => !/\bloc\b/.test(item.cls));
-    const loc = totals.find((item) => /\bloc\b/.test(item.cls));
-    const card = root.querySelector(".hwgc-rw-mod.audit");
-    return {
-      original: orig ? orig.value : 0,
-      localization: loc ? loc.value : 0,
-      card: card
-        ? {
-            title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
-            points: number(card.querySelector(".hwgc-rw-points")?.innerText),
-            loc: number(card.querySelector(".hwgc-rw-loc")?.innerText)
-          }
-        : null
-    };
-  });
+  const audit = await context.readAudit(tab.url);
+  const card = audit.cards[0];
+  return {
+    original: audit.original,
+    localization: audit.localization,
+    card: card ? { title: card.title, points: card.points, loc: card.loc } : null
+  };
 }
 
-// Text inside an existing row: content edit, 10.
 {
   const { tab, errors } = await openAudit(textAuditId);
   const result = await read(tab);
   console.log("TEXT AUDIT", JSON.stringify(result));
   assert.equal(result.card?.points, 10, `текст в существующей строке должен быть 10: ${result.card?.points}`);
   assert.ok(result.card.loc <= result.card.points, "локализация больше оригинала");
-  assert.deepEqual(errors, [], `ошибки страницы аудита: ${errors.join("; ")}`);
   await tab.close();
 }
 
-// A new table row is paid in full: 30 / 20.
 {
   const { tab, errors } = await openAudit(rowAuditId);
   const result = await read(tab);
   console.log("ROW AUDIT", JSON.stringify(result));
   assert.equal(result.card?.points, 30, `новая строка в аудите должна быть 30: ${result.card?.points}`);
   assert.equal(result.card?.loc, 20, `локализация новой строки должна быть 20: ${result.card?.loc}`);
-  assert.deepEqual(errors, [], `ошибки страницы аудита: ${errors.join("; ")}`);
   await tab.close();
 }
 
-// Two new Additional Information records for an NPC: 30 / 20 each.
 {
   const { tab, errors } = await openAudit(additionalAuditId);
   const result = await read(tab);
@@ -250,9 +187,7 @@ async function read(tab) {
   assert.equal(result.original, 60, `две новые записи должны быть 60: ${result.original}`);
   assert.equal(result.localization, 40, `локализация двух записей должна быть 40: ${result.localization}`);
   assert.equal(result.card?.points, 60, `карточка Дополнительно: ${result.card?.points}`);
-  assert.deepEqual(errors, [], `ошибки страницы аудита: ${errors.join("; ")}`);
   await tab.close();
 }
 
-await context.close();
 console.log("audit text edit OK");

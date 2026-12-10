@@ -1,0 +1,103 @@
+{
+ "entry": "7193-it-it",
+ "rows": [
+  {
+   "module": "Abstract",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/teyvats-resources/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Attributi",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/teyvats-resources/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Proprietà",
+   "included": true,
+   "name": "Obtaining",
+   "ruleId": "resource-source-0",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Proprietà",
+   "included": true,
+   "name": "Location",
+   "ruleId": "resource-location-1",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Proprietà",
+   "included": true,
+   "name": "Weapon Ascension",
+   "ruleId": "resource-weapon-asc-2",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Proprietà",
+   "included": true,
+   "name": "Forging",
+   "ruleId": "resource-forging-3",
+   "qty": 1,
+   "min": 50,
+   "max": 50,
+   "locMin": 40,
+   "locMax": 40
+  },
+  {
+   "module": "Proprietà",
+   "included": true,
+   "name": "Exchange",
+   "ruleId": "resource-exchange-4",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Proprietà",
+   "included": true,
+   "name": "Related Items",
+   "ruleId": "resource-related-5",
+   "qty": 1,
+   "min": 20,
+   "max": 20,
+   "locMin": 10,
+   "locMax": 10
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 170,
+   "max": 170
+  },
+  "loc": {
+   "min": 110,
+   "max": 110
+  }
+ }
+}

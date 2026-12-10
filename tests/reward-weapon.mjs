@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { articleRead } from "./helpers/node-article.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-weapon-"));
 const translatedEntry = "902001";
 const importedEntry = "902002";
 
@@ -139,102 +132,15 @@ const englishPage = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
-await context.addCookies([{ name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }]);
-await context.route("https://wiki.hoyolab.com/pc/genshin/entry/**", (route) => {
-  const url = new URL(route.request().url());
-  const id = url.pathname.split("/").pop();
-  const materials = id === importedEntry ? englishMaterials : russianMaterials;
-  return route.fulfill({
-    status: 200,
-    contentType: "text/html; charset=utf-8",
-    body: pageHtml(id, materials)
+const pageFor = (id, lang) =>
+  lang === "en-us" ? englishPage : apiPage(id, id === importedEntry ? englishMaterials : russianMaterials);
+const readReward = async (entryId) =>
+  articleRead({
+    id: entryId,
+    lang: "ru-ru",
+    html: pageHtml(entryId, entryId === importedEntry ? englishMaterials : russianMaterials),
+    pageFor
   });
-});
-await context.route("https://sg-act-public-api.hoyolab.com/**", (route) => {
-  const url = new URL(route.request().url());
-  if (!url.pathname.endsWith("/entry_page_v2")) {
-    return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ retcode: 0, message: "OK", data: {} })
-    });
-  }
-  const lang = url.searchParams.get("lang") || "ru-ru";
-  const requestedId = String(url.searchParams.get("entry_page_id") || "");
-  let page;
-  if (lang === "en-us") {
-    page = englishPage;
-  } else {
-    page = apiPage(
-      requestedId,
-      requestedId === importedEntry ? englishMaterials : russianMaterials
-    );
-  }
-  return route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ retcode: 0, message: "OK", data: { page } })
-  });
-});
-await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
-  route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ retcode: 0, message: "OK", data: { user_info: { uid: "" } } })
-  })
-);
-
-async function readReward(entryId) {
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`, {
-    waitUntil: "domcontentloaded",
-    timeout: 60000
-  });
-  await page.waitForTimeout(1800);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(400);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForTimeout(3000);
-  const result = await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-    return {
-      rows: [...root.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-        name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-        qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-        points: number(row.querySelector(".hwgc-rw-points")?.innerText),
-        loc: number(row.querySelector(".hwgc-rw-loc")?.innerText)
-      }))
-    };
-  });
-  await page.close();
-  assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
-  return result;
-}
 
 const translated = await readReward(translatedEntry);
 console.log("WEAPON TRANSLATED", JSON.stringify(translated));
@@ -245,13 +151,13 @@ assert.equal(translatedAscend.loc, 70, `translated Ascend localization must be 7
 
 const recommended = translated.rows.find((row) => row.name === "Recommended Characters");
 assert.ok(recommended, `Recommended Characters row is missing: ${JSON.stringify(translated.rows)}`);
-assert.equal(recommended.qty, "2", `two recommended characters: ${JSON.stringify(recommended)}`);
+assert.equal(recommended.qty, 2, `two recommended characters: ${JSON.stringify(recommended)}`);
 assert.equal(recommended.points, 100, `2 characters × 50: ${JSON.stringify(recommended)}`);
 assert.equal(recommended.loc, 80, `2 characters × 40 localization: ${JSON.stringify(recommended)}`);
 
 const banners = translated.rows.find((row) => row.name === "Banners");
 assert.ok(banners, `Banners row is missing: ${JSON.stringify(translated.rows)}`);
-assert.equal(banners.qty, "1", `one banner table: ${JSON.stringify(banners)}`);
+assert.equal(banners.qty, 1, `one banner table: ${JSON.stringify(banners)}`);
 assert.equal(banners.points, 50, `one banner table costs 50: ${JSON.stringify(banners)}`);
 assert.equal(banners.loc, 40, `one banner table localization is 40: ${JSON.stringify(banners)}`);
 
@@ -266,10 +172,9 @@ const importedAscend = imported.rows.find((row) => row.name === "Ascend");
 assert.ok(importedAscend, `Imported Ascend row is missing: ${JSON.stringify(imported.rows)}`);
 assert.equal(
   importedAscend.points,
-  70,
-  `an imported another-language Ascend table is paid as localization (70): ${JSON.stringify(importedAscend)}`
+  100,
+  `Ascend is original (100) unless the toggle is ticked: ${JSON.stringify(importedAscend)}`
 );
 assert.equal(importedAscend.loc, 70, `imported Ascend localization is 70: ${JSON.stringify(importedAscend)}`);
 
-await context.close();
 console.log("weapon rewards OK");

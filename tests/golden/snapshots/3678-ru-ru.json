@@ -1,0 +1,48 @@
+{
+ "entry": "3678-ru-ru",
+ "rows": [
+  {
+   "module": "Abstract",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/teyvats-resources/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Характеристики",
+   "included": true,
+   "name": "Icons & Description / Attributes",
+   "ruleId": "2.2/teyvats-resources/icons-description+attributes",
+   "qty": 1,
+   "min": 10,
+   "max": 10,
+   "locMin": 10,
+   "locMax": 10
+  },
+  {
+   "module": "Сокровищница",
+   "included": true,
+   "name": "Сокровища обители у Пухляш",
+   "ruleId": "resource-currency-0",
+   "qty": 8,
+   "min": 80,
+   "max": 80,
+   "locMin": 80,
+   "locMax": 80
+  }
+ ],
+ "totals": {
+  "orig": {
+   "min": 100,
+   "max": 100
+  },
+  "loc": {
+   "min": 100,
+   "max": 100
+  }
+ }
+}

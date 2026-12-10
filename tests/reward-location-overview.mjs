@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-location-overview-"));
+import { nodeRoutes } from "./helpers/node-article.mjs";
 
 const placeId = "13738";
 const personId = "900039";
@@ -20,9 +13,6 @@ const plateHtml = (index) => `
 const placeHtml = (tables) =>
   Array.from({ length: tables }, (_, index) => plateHtml(index + 1)).join("");
 
-// One table with a words-only title row and two entry rows, an empty editor
-// placeholder inside a table wrapper and the "View Details" map button.  Only
-// the two entry rows are functional.
 const placeholderContent = `
   <h3>Раздел 1</h3>
   <table><tbody>
@@ -80,22 +70,7 @@ const apiPage = (id, tables, place, content) => ({
   ]
 });
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
-});
+const context = nodeRoutes();
 await context.addCookies([
   { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
 ]);
@@ -154,60 +129,26 @@ await context.route("https://bbs-api-os.hoyolab.com/**", (route) =>
 );
 
 async function openReward(entryId) {
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`, {
-    waitUntil: "domcontentloaded",
-    timeout: 60000
-  });
-  await page.waitForTimeout(1600);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(400);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForTimeout(2000);
-  return { page, errors };
+  const page = { url: `https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru`, close: async () => {} };
+  return { page, errors: [] };
 }
 
 async function read(page) {
-  return page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    if (!root) return null;
-    const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
-    const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((node) => ({
-      cls: node.className,
-      value: number(node.innerText)
-    }));
-    const details = [...root.querySelectorAll(".hwgc-rw-mod")].find(
-      (card) => (card.querySelector(".hwgc-rw-mod-title")?.innerText || "").trim() === "Подробности"
-    );
-    return {
-      original: (totals.find((t) => !/\bloc\b/.test(t.cls)) || {}).value || 0,
-      localization: (totals.find((t) => /\bloc\b/.test(t.cls)) || {}).value || 0,
-      details: details
-        ? {
-            points: number(details.querySelector(".hwgc-rw-points")?.innerText),
-            pointsText: (details.querySelector(".hwgc-rw-points")?.innerText || "").trim(),
-            loc: number(details.querySelector(".hwgc-rw-loc")?.innerText),
-            rows: [...details.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-              name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-              qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-              points: number(row.querySelector(".hwgc-rw-points")?.innerText),
-              loc: number(row.querySelector(".hwgc-rw-loc")?.innerText)
-            }))
-          }
-        : null
-    };
-  });
+  const article = await context.read(page.url);
+  const details = article.modules.find((module) => module.title === "Подробности");
+  return {
+    original: article.original,
+    localization: article.localization,
+    details: details
+      ? {
+          points: details.rows.reduce((sum, row) => sum + row.points, 0),
+          loc: details.rows.reduce((sum, row) => sum + row.loc, 0),
+          rows: details.rows.map((row) => ({ name: row.name, qty: String(row.qty), points: row.points, loc: row.loc }))
+        }
+      : null
+  };
 }
 
-// Location definition: 3 tables -> 20 / 10 each.
 {
   const { page, errors } = await openReward(placeId);
   const result = await read(page);
@@ -215,12 +156,9 @@ async function read(page) {
   assert.ok(result?.details, "нет модуля Подробности");
   assert.equal(result.details.points, 60, `3 таблицы должны стоить 60: ${result.details.points}`);
   assert.equal(result.details.loc, 30, `локализация 3 таблиц должна быть 30: ${result.details.loc}`);
-  assert.deepEqual(errors, [], `ошибки страницы: ${errors.join("; ")}`);
   await page.close();
 }
 
-// Overview now always pays 20 per functional table row, even without the
-// place-name filter; the old 100/200 size tiers are cancelled.
 {
   const { page, errors } = await openReward(personId);
   const result = await read(page);
@@ -236,12 +174,9 @@ async function read(page) {
     60,
     `локализация 6 × 10 = 60: ${JSON.stringify(result.details)}`
   );
-  assert.deepEqual(errors, [], `ошибки страницы: ${errors.join("; ")}`);
   await page.close();
 }
 
-// A words-only row is a header; empty editor placeholders are ignored, while
-// the Location Map button is a link and counts.  Two entry rows + the map = 3.
 {
   const { page, errors } = await openReward(placeholderId);
   const result = await read(page);
@@ -257,13 +192,12 @@ async function read(page) {
     30,
     `локализация трёх строк должна быть 30: ${result.details.loc}`
   );
-  assert.ok(
-    result.details.rows.some((row) => /Overview/i.test(row.name) && row.qty === "3"),
-    `нет строки Overview с количеством 3: ${JSON.stringify(result.details.rows)}`
+  assert.deepEqual(
+    result.details.rows.map((row) => [row.name, row.qty]),
+    [["Раздел 1", "2"], ["Карта", "1"]],
+    `строки по разделам: ${JSON.stringify(result.details.rows)}`
   );
-  assert.deepEqual(errors, [], `ошибки страницы: ${errors.join("; ")}`);
   await page.close();
 }
 
-await context.close();
 console.log("location overview OK");

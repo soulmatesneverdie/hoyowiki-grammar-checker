@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
+import { customModule, editorHtml, setModuleHtml } from "./helpers/editor-page.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-site-score-"));
 const entryId = "900907";
 const auditId = "sitescore1";
 
@@ -70,8 +65,6 @@ const scores = {
   scores: [{ module_id: "131", module_name: "Properties", default_scores: defaults(10, 200) }]
 };
 
-// The real popup: `.ed-scores-pop` (writer) and the same popup in the audit
-// with "Оценка повторной проверки" / "Мой результат".
 const scorePopup = (total, audit) => `
   <div class="ed-scores-pop">
     <div class="ed-scores-pop-overlay"></div>
@@ -108,21 +101,9 @@ const scorePopup = (total, audit) => `
     </div>
   </div>`;
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "site-score",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 await context.addCookies([
   { name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }
@@ -173,17 +154,7 @@ async function openPanel(url) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForTimeout(2200);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='open-floating']")?.click();
-  });
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    root?.querySelector("[data-action='view-reward']")?.click();
-  });
-  await page.waitForTimeout(2600);
+  await openRewardPanel(page);
   return { page, errors };
 }
 
@@ -206,7 +177,6 @@ async function waitWarning(page, present) {
   );
 }
 
-// ---------------------------------------------------------------- audit ----
 const audit = await openPanel(
   `https://wiki.hoyolab.com/pc/genshin/audit/${auditId}?audit_lang=ru-ru`
 );
@@ -235,34 +205,14 @@ await audit.page.evaluate(() => {
 await waitWarning(audit.page, false);
 assert.deepEqual(audit.errors, [], `ошибки страницы аудита: ${audit.errors.join("; ")}`);
 
-// --------------------------------------------------------------- editor ----
-const editorHtml = `<!doctype html><html lang="ru"><body>
-  <div class="et-menu-type-value">Quests / Проверка окна</div>
-  <div class="genshin-editor-child-page"><div class="genshin-editor-child-page-content">
-    <div class="ed-module" id="131_customize">
-      <div class="ed-module-wrapper">
-        <div class="ed-module-top"><div class="ed-module-title">Подробности</div><div class="ed-module-btn-edit">✎</div>
-          <div class="ed-module-btn"><div class="tw-flex tw-gap-3"><div level="1" class="et-button">Подтвердить</div></div></div>
-        </div>
-        <div class="ed-module-content"><div class="ProseMirror">Текст статьи для проверки награды.</div></div>
-      </div>
-    </div>
-    <div class="ed-module" id="132_customize">
-      <div class="ed-module-wrapper">
-        <div class="ed-module-top"><div class="ed-module-title">Прохождение</div></div>
-        <div class="ed-module-content">
-          <p>Дополнительный текст прохождения задания.</p>
-          <table><tbody>
-            <tr><td>Шаг</td><td>Описание</td></tr>
-            <tr><td>1. Первый шаг</td><td>Описание шага</td></tr>
-          </tbody></table>
-        </div>
-      </div>
-    </div>
-  </div></div>
-</body></html>`;
+const draft = {
+  ...oldPage,
+  modules: oldPage.modules.map((module) =>
+    module.id === "131" ? customModule("131", "Подробности", "<p>Текст статьи для проверки награды.</p>") : module
+  )
+};
 await context.route("https://wiki.hoyolab.com/pc/genshin/editor/**", (route) =>
-  route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: editorHtml })
+  route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: editorHtml(draft) })
 );
 const editor = await openPanel(`https://wiki.hoyolab.com/pc/genshin/editor/${entryId}`);
 const editorState = await editor.page.evaluate(() => {
@@ -270,7 +220,6 @@ const editorState = await editor.page.evaluate(() => {
   return {
     host: Boolean(root),
     reward: Boolean(root?.querySelector("[data-role='reward-view']")),
-    status: root?.querySelector("[data-role='status']")?.innerText || "",
     summary: (root?.querySelector("[data-rw='summary']")?.innerText || "").replace(/\s+/g, " ").slice(0, 120),
     banner: root?.querySelector("[data-rw='banner']")?.innerText || ""
   };
@@ -287,42 +236,27 @@ await editor.page.waitForTimeout(2500);
 const editorTotal = await editor.page.evaluate(() => {
   const root = document.querySelector("#hwgc-root")?.shadowRoot;
   return {
-    totals: [...(root?.querySelectorAll(".hwgc-rw-total") || [])].map((x) => x.innerText.replace(/\s+/g, " ")),
+    totals: [...(root?.querySelectorAll(".hwgc-rw-total") || [])].map((x) => x.getAttribute("data-rw-min")),
     menu: root?.querySelector("[data-rw='menu']")?.value || ""
   };
 });
 console.log("EDITOR TOTAL", JSON.stringify(editorTotal));
-const wholeReward = Number(
-  String(editorTotal.totals[0] || "").replace(/[^\d]/g, "")
-) || 0;
+const wholeReward = Number(editorTotal.totals[0]) || 0;
 await editor.page.evaluate(() => {
   const root = document.querySelector("#hwgc-root")?.shadowRoot;
   root?.querySelector("[data-rw-action='editor-delta']")?.click();
 });
 await editor.page.waitForTimeout(1500);
 
-// Confirm a real edit so the current-edit reward is non-zero.
-await editor.page.evaluate(() => {
-  document.querySelector("[id='131_customize'] .ed-module-btn-edit")?.click();
-  const text = document.querySelector("[id='131_customize'] .ProseMirror");
-  if (text) text.textContent = "Новый текст статьи для проверки награды.";
-  document.querySelector("[id='131_customize'] .et-button[level='1']")?.click();
-});
-await editor.page.waitForTimeout(2200);
+await setModuleHtml(editor.page, "131", "<p>Новый текст статьи для проверки награды.</p>");
 const editReward = await editor.page.evaluate(() => {
   const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  const text = root?.querySelector(".hwgc-rw-total.orig")?.innerText || "";
-  return Number(String(text).replace(/[^\d]/g, "")) || 0;
+  return Number(root?.querySelector(".hwgc-rw-total.orig")?.getAttribute("data-rw-min")) || 0;
 });
 console.log("EDIT REWARD", editReward, "WHOLE", wholeReward);
-assert.ok(editReward > 0, `правка не дала награду: ${editReward}`);
-assert.ok(
-  wholeReward > editReward * 1.1,
-  `награда за всю статью (${wholeReward}) должна быть заметно больше правки (${editReward})`
-);
+assert.equal(editReward, 10, `правка: ${editReward}`);
+assert.equal(wholeReward, 150, `награда за всю статью: ${wholeReward}`);
 
-// The score dialog equals the whole-article reward: it is far above the
-// current edit, so the warning must use the edit reward, not the article one.
 await editor.page.evaluate((html) => {
   const holder = document.createElement("div");
   holder.innerHTML = html;
@@ -362,7 +296,6 @@ await editor.page.evaluate(() => {
 await waitWarning(editor.page, false);
 console.log("EDITOR CLEARED");
 
-// The total may live only in the slider input, without a numeric label.
 await editor.page.evaluate(() => {
   document.querySelector(".ed-scores-pop")?.remove();
 });

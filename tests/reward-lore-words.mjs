@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-lore-words-"));
 const entryId = "901109";
 
-const ruWords = Array.from({ length: 100 }, (_, index) => `слово${index + 1}`).join(" ");
+const ruWords = Array.from({ length: 99 }, (_, index) => `слово${index + 1}`).join(" ");
 const enWords = Array.from({ length: 50 }, (_, index) => `word${index + 1}`).join(" ");
 const ruHtml = `<h1>Лор</h1><p>${ruWords}</p>`;
 const enHtml = `<h1>Lore</h1><p>${enWords}</p>`;
@@ -45,21 +39,9 @@ const apiPage = (lang) => ({
   ]
 });
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "lore-words",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 await context.addCookies([{ name: "mi18nLang", value: "ru-ru", domain: ".hoyolab.com", path: "/" }]);
 await context.route(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}**`, (route) => {
@@ -101,83 +83,47 @@ await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await page.waitForTimeout(1800);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(400);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForTimeout(3000);
+await openRewardPanel(page);
 
 const readReward = () =>
   page.evaluate(() => {
     const root = document.querySelector("#hwgc-root")?.shadowRoot;
-    const number = (text) => Number(String(text || "").replace(/[^\d]/g, "")) || 0;
+    const number = (value) => Number(value) || 0;
     const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((node) => ({
       cls: node.className,
-      value: number(node.innerText)
+      value: number(node.getAttribute("data-rw-min"))
     }));
     return {
       original: (totals.find((t) => !/\bloc\b/.test(t.cls)) || {}).value || 0,
       localization: (totals.find((t) => /\bloc\b/.test(t.cls)) || {}).value || 0,
       rows: [...root.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-        name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-        points: number(row.querySelector(".hwgc-rw-points")?.innerText),
-        loc: number(row.querySelector(".hwgc-rw-loc")?.innerText)
+        name: row.getAttribute("data-rw-name") || "",
+        points: number(row.getAttribute("data-rw-min")),
+        loc: number(row.getAttribute("data-rw-loc-min"))
       }))
     };
   });
 
-const result = await readReward();
-
-console.log("LORE WORDS RU", JSON.stringify(result));
-assert.equal(result.original, 80, `100 words × 0.8 = 80: ${JSON.stringify(result)}`);
-assert.equal(
-  result.localization,
-  60,
-  `localization is 70% of the original 80: ${JSON.stringify(result)}`
-);
-assert.ok(
-  result.rows.some((row) => row.points === 80 && row.loc === 60),
-  `Lore word row missing: ${JSON.stringify(result.rows)}`
-);
-
-// The same author on an English article: English words are paid at 0.65.
-await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=en-us`, {
-  waitUntil: "domcontentloaded",
-  timeout: 60000
-});
-await page.waitForTimeout(1800);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(400);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
-await page.waitForTimeout(3000);
-const english = await readReward();
-console.log("LORE WORDS EN", JSON.stringify(english));
-assert.equal(
-  english.original,
-  30,
-  `50 words × 0.65 = 32.5 → 30: ${JSON.stringify(english)}`
-);
-assert.equal(
-  english.localization,
-  20,
-  `50 words × 0.65 × 0.7 = 22.75 → 20: ${JSON.stringify(english)}`
-);
-assert.ok(
-  english.rows.some((row) => row.points === 30 && row.loc === 20),
-  `English lore word row missing: ${JSON.stringify(english.rows)}`
-);
+for (const lang of ["ru-ru", "en-us"]) {
+  await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=${lang}`, {
+    waitUntil: "domcontentloaded",
+    timeout: 60000
+  });
+  await openRewardPanel(page);
+  await page.waitForTimeout(800);
+  const reward = await readReward();
+  const panel = await page.evaluate(() => {
+    const root = document.querySelector("#hwgc-root").shadowRoot;
+    return { text: root.textContent || "", toggle: Boolean(root.querySelector("[data-rw-kind='special-lore']")) };
+  });
+  console.log("LORE", lang, JSON.stringify(reward));
+  assert.ok(
+    !reward.rows.some((row) => /\(by words\)|\(по словам\)/.test(row.name)),
+    `${lang}: lore paid by words in the article view: ${JSON.stringify(reward.rows)}`
+  );
+  assert.equal(panel.toggle, false, `${lang}: a lore-by-words switch is shown`);
+  assert.ok(!panel.text.includes("237301566"), `${lang}: the writer's id is shown`);
+}
 assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
 
 await context.close();

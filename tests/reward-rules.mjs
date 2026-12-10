@@ -1,14 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchExtension, openRewardPanel } from "./helpers/extension.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "..", "extension");
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hwgc-rules-"));
-const entryId = "9341"; // Alia is present in the Lore check list (900).
+const entryId = "9341";
 
 const baseInfo = JSON.stringify({
   list: [
@@ -120,21 +113,9 @@ const apiPage = {
   ]
 };
 
-const context = await chromium.launchPersistentContext(userDataDir, {
-  channel: "chromium",
-  headless: true,
-  viewport: { width: 1440, height: 1000 },
-  args: [
-    `--disable-extensions-except=${extensionPath}`,
-    `--load-extension=${extensionPath}`,
-    "--no-first-run",
-    "--no-default-browser-check"
-  ]
-});
-let worker = context.serviceWorkers()[0];
-if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20000 });
-await worker.evaluate(async () => {
-  await chrome.storage.sync.set({ autoCheck: false, grammar: false, spelling: false, terms: false });
+const { context, worker } = await launchExtension({
+  name: "rules",
+  settings: { autoCheck: false, grammar: false, spelling: false, terms: false }
 });
 
 await context.route(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}**`, (route) =>
@@ -155,43 +136,39 @@ await page.goto(`https://wiki.hoyolab.com/pc/genshin/entry/${entryId}?lang=ru-ru
   waitUntil: "domcontentloaded",
   timeout: 60000
 });
-await page.waitForTimeout(1200);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='open-floating']")?.click();
-});
-await page.waitForTimeout(300);
-await page.evaluate(() => {
-  const root = document.querySelector("#hwgc-root")?.shadowRoot;
-  root?.querySelector("[data-action='view-reward']")?.click();
-});
+await openRewardPanel(page);
 await page.waitForFunction(
   () => document.querySelector("#hwgc-root")?.shadowRoot?.querySelector(".hwgc-rw-mod"),
   { timeout: 30000 }
 );
 await page.waitForTimeout(1500);
 
-const result = await page.evaluate(() => {
+const readPanel = () => page.evaluate(() => {
   const root = document.querySelector("#hwgc-root").shadowRoot;
-  const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((item) => item.innerText);
+  const totals = [...root.querySelectorAll(".hwgc-rw-total")].map((item) => item.getAttribute("data-rw-min"));
   const modules = [...root.querySelectorAll(".hwgc-rw-mod")].map((card) => ({
     title: card.querySelector(".hwgc-rw-mod-title")?.innerText || "",
+    fixed: card.querySelector(".hwgc-rw-empty-row b")?.innerText || "",
+    fixedText: card.querySelector(".hwgc-rw-empty-row")?.innerText || "",
     rows: [...card.querySelectorAll(".hwgc-rw-rule")].map((row) => ({
-      name: row.querySelector(".hwgc-rw-rule-name")?.innerText || "",
-      qty: row.querySelector(".hwgc-rw-qty-static")?.innerText || "",
-      points: row.querySelector(".hwgc-rw-points")?.innerText || "",
-      loc: row.querySelector(".hwgc-rw-loc")?.innerText || ""
+      name: row.getAttribute("data-rw-name") || "",
+      qty: row.getAttribute("data-rw-qty"),
+      points: row.getAttribute("data-rw-min"),
+      loc: row.getAttribute("data-rw-loc-min")
     }))
   }));
-  return { totals, modules, note: root.querySelector("[data-rw='note-text']")?.textContent || "" };
+  return { totals, modules, text: root.textContent || "" };
 });
+const result = await readPanel();
 
 console.log(JSON.stringify(result, null, 2));
 
-const number = (text) => Number(String(text).replace(/[^\d]/g, "")) || 0;
+const number = (value) => Number(value) || 0;
 assert.equal(number(result.totals[0]), 1220, "оригинал должен быть 1220");
-assert.equal(number(result.totals[1]), 230, "локализация должна быть 230 (лор-локализация считается по словам английской статьи)");
-assert.ok(result.note.includes("нельзя суммировать"), "нет пояснения о взаимоисключающих итогах");
+assert.equal(number(result.totals[1]), 1130, "локализация должна быть 1130 (лор из чек-листа: 900 и для локализации)");
+for (const gone of ["нельзя суммировать", "Правила 2.2", "Оценка награды", "/ раздел", "секций"]) {
+  assert.ok(!result.text.includes(gone), `в панели осталось «${gone}»`);
+}
 
 for (const module of result.modules) {
   for (const row of module.rows) {
@@ -208,7 +185,7 @@ const mentions = result.modules.find((module) => module.title === "Упомин�
 assert.equal(mentions?.rows[0]?.qty, "3", "упоминания: 3 строки без строк-ссылок");
 assert.equal(number(mentions?.rows[0]?.points), 120, "упоминания: 3 × 40");
 
-const additional = result.modules.find((module) => module.title === "Additional Information");
+const additional = result.modules.find((module) => module.rows.some((row) => row.name === "Additional Information"));
 assert.equal(additional?.rows[0]?.qty, "2", "дополнительно: 2 записи");
 assert.equal(number(additional?.rows[0]?.points), 60, "дополнительно: 2 × 30");
 
@@ -216,6 +193,31 @@ const loreRow = result.modules
   .flatMap((module) => module.rows)
   .find((row) => /Лор \(чек-лист\)|Lore \(check list\)/i.test(row.name));
 assert.equal(number(loreRow?.points), 900, "лор: 900 из чек-листа");
+assert.equal(number(loreRow?.loc), 900, "лор: локализация 900, как в чек-листе");
+
+async function switchMode(key) {
+  await page.evaluate((mode) => {
+    document.querySelector("#hwgc-root").shadowRoot.querySelector(`[data-rw-mode='${mode}']`).click();
+  }, key);
+  await page.waitForTimeout(300);
+  return readPanel();
+}
+const added = await switchMode("add");
+assert.deepEqual(added.totals, result.totals, `добавление платит как первичное: ${added.totals}`);
+const fixes = await switchMode("error");
+const paidModules = result.modules.filter((module) => module.rows.some((row) => number(row.points) > 0)).length;
+assert.deepEqual(
+  fixes.modules.map((module) => [module.title, module.fixed]),
+  result.modules.map((module) => [module.title, "10"]),
+  "исправление: 10 на каждый модуль"
+);
+assert.ok(
+  fixes.modules.every((module) => module.fixedText.endsWith("модуль учтён") && !/модуль модуль/.test(module.fixedText)),
+  `исправление: подпись модуля: ${fixes.modules[0]?.fixedText}`
+);
+assert.equal(number(fixes.totals[0]), 10 * paidModules, `исправление: 10 × ${paidModules} модулей`);
+const back = await switchMode("first");
+assert.deepEqual(back.totals, result.totals, "после возврата к первичному итог прежний");
 
 assert.deepEqual(pageErrors, [], `ошибки страницы: ${pageErrors.join("; ")}`);
 await context.close();
