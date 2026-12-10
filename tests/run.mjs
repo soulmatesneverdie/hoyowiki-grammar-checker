@@ -24,10 +24,14 @@ const files = fs
   .sort();
 
 const unitDir = path.join(testsDir, "unit");
-if (
-  fs.existsSync(unitDir) &&
-  (!patterns.length || patterns.includes("unit"))
-) {
+const unitFiles = fs.existsSync(unitDir)
+  ? fs
+      .readdirSync(unitDir)
+      .filter((name) => name.endsWith(".test.mjs"))
+      .sort()
+      .map((name) => path.join(unitDir, name))
+  : [];
+if (unitFiles.length && (!patterns.length || patterns.includes("unit"))) {
   files.unshift("unit/");
 }
 
@@ -50,7 +54,8 @@ if (listOnly) {
 function runFile(name) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const command = name === "unit/" ? ["--test", path.join(testsDir, "unit")] : [path.join(testsDir, name)];
+    const command =
+      name === "unit/" ? ["--test", ...unitFiles] : [path.join(testsDir, name)];
     const child = spawn(process.execPath, command, {
       cwd: path.dirname(testsDir),
       env: process.env,
