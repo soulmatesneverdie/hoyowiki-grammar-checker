@@ -16,7 +16,7 @@ function Copy-Extension {
   $stage = Join-Path $stageRoot $Target
   New-Item -ItemType Directory -Path $stage | Out-Null
   Copy-Item extension/manifest.json, extension/background.js $stage
-  Copy-Item extension/content, extension/data, extension/icons, extension/options, extension/popup, extension/sidepanel, extension/vendor $stage -Recurse
+  Copy-Item extension/content, extension/data, extension/icons, extension/options, extension/popup, extension/shared, extension/sidepanel, extension/vendor $stage -Recurse
   return $stage
 }
 

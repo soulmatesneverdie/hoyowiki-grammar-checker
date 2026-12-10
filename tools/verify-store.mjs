@@ -54,6 +54,16 @@ const rendered = await page.evaluate(() => {
   const shadow = document.querySelector("#side-root").shadowRoot;
   return Boolean(shadow.querySelector(".side-notice"));
 });
+for (const name of ["popup/popup.html", "options/options.html"]) {
+  const check = await context.newPage();
+  check.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+  await check.goto(`chrome-extension://${extensionId}/${name}`, {
+    waitUntil: "domcontentloaded",
+    timeout: 30000
+  });
+  const translated = await check.evaluate(() => typeof globalThis.tr === "function");
+  if (!translated) throw new Error(`${name} did not load shared/page-lang.js`);
+}
 console.log(JSON.stringify({ meta, rendered, errors }, null, 1));
 if (meta.version !== version) throw new Error("wrong version");
 if (!rendered) throw new Error("side panel did not render");
