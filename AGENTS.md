@@ -3,6 +3,10 @@
 Read the code you are about to change, and its tests, before changing it. If a
 requirement is unclear, ask; do not guess and do not invent heuristics.
 
+On Windows, never write or change files with PowerShell commands. Use the edit
+tool to change a file and the write tool to create one; the shell is for running
+commands, not for writing files.
+
 ## Codebase
 
 - Code and git history are the only record. Do not add docs, notes, plan or
