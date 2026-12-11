@@ -100,4 +100,12 @@ test("es-es Diálogo module gets the checklist dialogue reward", () => {
   const row = view.rows.find((item) => String(item.id) === "139");
   assert.ok(row, "dialogue module row must exist");
   assert.equal(row.suggested, 2500);
+  assert.ok(
+    !view.warnings.some(
+      (warning) =>
+        warning.includes("Dialogue checklist amount not applied") ||
+        warning.includes("Диалоговая сумма")
+    ),
+    `recognised dialogue must not warn, got: ${view.warnings.join(" | ")}`
+  );
 });

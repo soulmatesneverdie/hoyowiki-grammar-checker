@@ -449,6 +449,7 @@
     "luogo di partenza": "starting location",
     "obiettivi della missione": "quest objectives",
     "dialoghi": "dialogue",
+    "dialogo": "dialogue",
     "propiedades": "properties",
     "objetivos de misión": "quest objectives",
     "objetos de misión": "quest items",
@@ -550,6 +551,14 @@
     "สถานที่": "location",
     "ร้านค้า": "shop"
   };
+
+  const KNOWN_ENGLISH_TITLES = {};
+  for (const value of Object.values(SECTION_EN)) {
+    KNOWN_ENGLISH_TITLES[String(value).toLowerCase()] = value;
+  }
+  for (const value of Object.values(MODULE_RU)) {
+    KNOWN_ENGLISH_TITLES[String(value).toLowerCase()] = value;
+  }
 
   const SECTION_EN_KEYS = Object.keys(SECTION_EN).sort(
     (left, right) => right.length - left.length
@@ -819,16 +828,24 @@
     return "";
   }
 
+  function moduleTopLevelTitles(module) {
+    const subsections = module.subsections || [];
+    const levels = subsections
+      .map((subsection) => subsection.level)
+      .filter((level) => typeof level === "number");
+    const top = levels.length
+      ? subsections.filter((subsection) => subsection.level === Math.min(...levels))
+      : subsections;
+    return [
+      module.titleEn || module.title || "",
+      ...top.map((subsection) => subsection.titleEn || subsection.title || "")
+    ];
+  }
+
   function moduleLoreKind(item, menu) {
     const module = item.module || {};
     if (isGeographyProperties(translateMenu(menu) || menu, module)) return "";
-    const titles = [
-      module.titleEn || module.title || "",
-      ...(module.headings || []),
-      ...(module.subsections || []).map(
-        (subsection) => subsection.titleEn || subsection.title || ""
-      )
-    ];
+    const titles = moduleTopLevelTitles(module);
     for (const title of titles) {
       const kind = loreSectionKind(title, menu);
       if (kind) return kind;
@@ -1834,6 +1851,7 @@
       const content = extractDomContent(holder);
       result.push({
         key: sectionKeyFor(moduleKey, title, section.occurrence),
+        level: section.level,
         title,
         titleEn: englishSectionName(title),
         headings: [title],
@@ -2088,6 +2106,11 @@
         setItemRows(item, besideStories ? [...(item.rows || []), row] : [row]);
         item.checklist = true;
       });
+      if (dialogue.length === 0) {
+        warnings.push(
+          `${t("warn.dialogueNotApplied", "Диалоговая сумма чек-листа не применена: диалоговый раздел не распознан")}: ${dialogueAmount}`
+        );
+      }
     }
 
     for (const result of loreResults(
@@ -6493,6 +6516,9 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     if (name && normalise(englishSectionName(name)) === canonical) return { name, markup };
     const title = String(module.title || "").trim();
     if (title && translateModule(title) !== title) return { name: "", markup: "" };
+    if (title && KNOWN_ENGLISH_TITLES[String(englishSectionName(title)).toLowerCase()]) {
+      return { name: "", markup: "" };
+    }
     return { name, markup };
   }
 
@@ -6731,6 +6757,10 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     if (component === "customize" && STORY_TITLES.has(text.toLowerCase())) return "Lore";
     const known = translateModule(text);
     if (known && known !== text) return known;
+    const english = sectionEnglish(text);
+    if (KNOWN_ENGLISH_TITLES[String(english).toLowerCase()]) {
+      return KNOWN_ENGLISH_TITLES[String(english).toLowerCase()];
+    }
     return englishSectionName(englishName || text);
   }
 
