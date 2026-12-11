@@ -527,7 +527,7 @@
       }
       if (target.closest("input, select, textarea, label, summary")) return;
       const action = target.closest(
-        "[data-action], [data-rw-action], [data-rw-mode], .hwgc-tab, .hwgc-issue, .hwgc-sugg"
+        "[data-action], [data-rw-action], [data-rw-mode], [data-rw-audit-compare], .hwgc-tab, .hwgc-issue, .hwgc-sugg"
       );
       if (!action) return;
       if (action.getAttribute("data-action") === "close") {

@@ -163,7 +163,7 @@ assert.deepEqual(
   diffResult.modes,
   [
     { value: "diff", label: "diff", active: true },
-    { value: "entry_page_v2", label: "entry_page_v2", active: false }
+    { value: "entry_page_v2", label: "Сравнение с опубликованной статьёй", active: false }
   ],
   "по умолчанию должна быть активна кнопка diff"
 );
@@ -211,7 +211,7 @@ assert.deepEqual(
   versionResult.modes,
   [
     { value: "diff", label: "diff", active: false },
-    { value: "entry_page_v2", label: "entry_page_v2", active: true }
+    { value: "entry_page_v2", label: "Сравнение с опубликованной статьёй", active: true }
   ],
   "после переключения должна быть активна кнопка entry_page_v2"
 );

@@ -85,5 +85,23 @@ const summary = await panel.evaluate(
 );
 assert.ok(filled, `боковая панель аудита осталась на загрузке: ${JSON.stringify(summary)}`);
 
+const modeButton = await panel.evaluate(() => {
+  const root = document.querySelector("#side-root")?.shadowRoot;
+  const button = root?.querySelector("[data-rw-audit-compare='entry_page_v2']");
+  if (!button) return null;
+  const label = button.textContent.trim();
+  button.click();
+  return label;
+});
+assert.equal(modeButton, "Сравнение с опубликованной статьёй", "неверная подпись режима сравнения");
+await panel.waitForFunction(
+  () =>
+    document
+      .querySelector("#side-root")
+      ?.shadowRoot?.querySelector("[data-rw-audit-compare='entry_page_v2']")
+      ?.classList.contains("active"),
+  { timeout: 20000 }
+);
+
 await context.close();
 console.log("sidepanel audit OK");

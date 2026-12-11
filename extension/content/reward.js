@@ -1142,7 +1142,7 @@
       .hwgc-rw { display:flex; flex-direction:column; flex:1; min-height:0; color:#e9eef8; font-size:14px; }
       .hwgc-rw-bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:6px 12px; }
       .hwgc-rw-bar[hidden] { display:none; }
-      .hwgc-rw-bar .hwgc-rw-mode { flex:1 1 0; white-space:nowrap; }
+      .hwgc-rw-bar .hwgc-rw-mode { flex:1 1 0; white-space:normal; line-height:1.25; }
       .hwgc-rw-mode { appearance:none; border:1px solid rgba(255,255,255,.12); cursor:pointer; padding:5px 10px; border-radius:7px; color:#a9b7cc; background:rgba(255,255,255,.04); font-size:12px; }
       .hwgc-rw-mode.active { color:#1a2130; background:#6d82ed; border-color:#6d82ed; font-weight:700; }
       .hwgc-rw-select { appearance:none; max-width:190px; padding:5px 8px; border-radius:7px; color:#e9eef8; background:#1b2539; border:1px solid rgba(255,255,255,.12); font-size:12px; }
