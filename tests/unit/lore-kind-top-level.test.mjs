@@ -127,5 +127,6 @@ test("nested Archon Quests heading does not drop an Additional Information conta
   });
   const row = view.rows.find((item) => String(item.id) === "77");
   assert.ok(row, "Additional Information module row must exist");
-  assert.ok(row.suggested > 0, `suggested must be positive, got ${row.suggested}`);
+  assert.equal(row.suggested, 20, `suggested must be the added linked row, got ${row.suggested}`);
+  assert.equal(row.type, "AddNewContent");
 });
