@@ -261,6 +261,7 @@
     "もっと知る": "Additional Information",
     "Dialog": "Dialogue",
     "Dialogos": "Dialogue",
+    "Diálogo": "Dialogue",
     "Diálogos": "Dialogue",
     "Hội Thoại": "Dialogue",
     "대화": "Dialogue",
@@ -461,6 +462,7 @@
     "forja": "forging",
     "ascensión de personajes": "character ascension",
     "recompensas": "rewards",
+    "diálogo": "dialogue",
     "diálogos": "dialogue",
     "propriedades": "properties",
     "localização inicial": "starting location",
@@ -3346,7 +3348,10 @@
 
   function isDialogueModule(module) {
     const title = String(module.titleEn || module.title || "").trim();
-    return /^(dialogue|диалоги|диалог)$/i.test(title) || /диалог/i.test(String(module.title || ""));
+    return (
+      /^(dialogue|диалоги|диалог)$/i.test(title) ||
+      /диалог|diálog/i.test(String(module.title || ""))
+    );
   }
 
   function isPropertiesModule(module) {
