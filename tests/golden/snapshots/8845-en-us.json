@@ -37,8 +37,8 @@
   {
    "module": "Quest Information",
    "included": true,
-   "name": "Starting Location / Additional Location",
-   "ruleId": "2.2/quests/starting-location+additional-location",
+   "name": "Starting Location",
+   "ruleId": "quest-start-131::starting-location",
    "qty": 1,
    "min": 20,
    "max": 20,
@@ -49,12 +49,12 @@
    "module": "Quest Information",
    "included": true,
    "name": "Quest objectives",
-   "ruleId": "2.2/quests/quest-objectives",
-   "qty": 1,
-   "min": 10,
-   "max": 50,
-   "locMin": 10,
-   "locMax": 50
+   "ruleId": "quest-objectives-131::quest-objectives",
+   "qty": 4,
+   "min": 40,
+   "max": 40,
+   "locMin": 40,
+   "locMax": 40
   },
   {
    "module": "Quest Guide",
@@ -70,12 +70,12 @@
  ],
  "totals": {
   "orig": {
-   "min": 550,
-   "max": 590
+   "min": 580,
+   "max": 580
   },
   "loc": {
-   "min": 430,
-   "max": 470
+   "min": 460,
+   "max": 460
   }
  }
 }

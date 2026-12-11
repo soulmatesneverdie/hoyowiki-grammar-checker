@@ -443,10 +443,10 @@ assert.equal(sum(rowsFor(enemyCards, "Skills"), "loc"), 30);
 const story = await readReward("903302");
 console.log("AUDIT STORY", JSON.stringify(story.rows));
 assert.equal(rowsFor(story, "Properties")[0]?.points, 50);
-assert.equal(rowsFor(story, "Starting Location / Additional Location")[0]?.points, 20);
-assert.equal(rowsFor(story, "Quest objectives")[0]?.qty, "1");
-assert.equal(rowsFor(story, "Quest objectives")[0]?.points, 10);
-assert.equal(rowsFor(story, "Quest objectives")[0]?.loc, 10);
+assert.equal(rowsFor(story, "Starting Location")[0]?.points, 20);
+assert.equal(rowsFor(story, "Quest objectives")[0]?.qty, "2");
+assert.equal(rowsFor(story, "Quest objectives")[0]?.points, 20);
+assert.equal(rowsFor(story, "Quest objectives")[0]?.loc, 20);
 
 const book = await readReward("903303");
 console.log("AUDIT BOOK", JSON.stringify(book.rows));

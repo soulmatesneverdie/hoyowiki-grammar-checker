@@ -518,6 +518,10 @@
     "商店": "shop",
     "烹饪": "cooking",
     "相关物品": "related items",
+    "相关角色": "related characters",
+    "相关npc": "related npcs",
+    "任务流程": "walkthrough",
+    "任务详情": "quest information",
     "属性": "attributes",
     "相关讯息": "properties",
     "相關訊息": "properties",
@@ -3921,7 +3925,7 @@
         ];
       }
     }
-    if (/^quest infomation$/i.test(title)) {
+    if (/^quest infomation|quest information$/i.test(title)) {
       const rows = questRows(module, menu, candidates, allModules) || [];
       if (!rows.length) {
         rows.push(
@@ -3934,7 +3938,13 @@
   }
 
   function questRows(module, menu, candidates, allModules) {
-    if (!isPropertiesModule(module)) return null;
+    const moduleTitle = String(module.titleEn || module.title || "").trim();
+    if (
+      !isPropertiesModule(module) &&
+      !/^quest infomation|quest information$/i.test(moduleTitle)
+    ) {
+      return null;
+    }
     const rows = [];
     for (const subsection of module.subsections || []) {
       const title = normalise(
