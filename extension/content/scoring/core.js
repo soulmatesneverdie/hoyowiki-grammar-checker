@@ -6020,11 +6020,11 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     return { page, names, html, menu: page.menu_name || "" };
   }
 
-  function auditView({ env, data, english: reference = null, englishKey = "", checklist = null, specialLore = false, auditTypes = {}, auditScores = {} }) {
-    return collectSectionFlags(() => auditViewRun({ env, data, reference, englishKey, checklist, specialLore, auditTypes, auditScores }));
+  function auditView({ env, data, english: reference = null, englishKey = "", checklist = null, specialLore = false, auditTypes = {}, auditScores = {}, compare = null }) {
+    return collectSectionFlags(() => auditViewRun({ env, data, reference, englishKey, checklist, specialLore, auditTypes, auditScores, compare }));
   }
 
-  function auditViewRun({ env, data, reference, englishKey, checklist, specialLore, auditTypes, auditScores }) {
+  function auditViewRun({ env, data, reference, englishKey, checklist, specialLore, auditTypes, auditScores, compare }) {
     const oldPage = data.oldPage || { modules: [], desc: "", version: "0" };
     const newPage = data.newPage || { modules: [], desc: "", version: "0" };
     const scoreConfig = data.scores || [];
@@ -6043,7 +6043,10 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       ...scoreConfig.map((item) => String(item.module_id))
     ]);
 
-    const firstFill = !oldPage.modules || !oldPage.modules.length || String(oldPage.version) === "0";
+    const firstFill =
+      compare === "diff"
+        ? !publishedPageHasContent(oldPage)
+        : !oldPage.modules || !oldPage.modules.length || String(oldPage.version) === "0";
     const selfScores =
       (data.audit &&
         data.audit.audit_scores &&
@@ -6989,7 +6992,8 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     if (!page) return false;
     if (String(page.desc || "").replace(/<[^>]*>/g, "").trim()) return true;
     for (const module of page.modules || []) {
-      if (contentHasData(extractContent(module))) return true;
+      const content = extractContent(module);
+      if (contentHasData(content) || (content.videos || []).length) return true;
     }
     return false;
   }

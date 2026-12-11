@@ -130,6 +130,7 @@
     auditTypes: Object.create(null),
     auditScores: Object.create(null),
     auditOpen: Object.create(null),
+    auditCompare: "diff",
     rewardRevision: 0,
     editorBaseline: null,
     rewardMode: "view",
@@ -862,7 +863,8 @@
       checklist: checklistScope(checklistFor(data.entryId)),
       specialLore: isSpecialLoreAuthor(),
       auditTypes: state.auditTypes,
-      auditScores: state.auditScores
+      auditScores: state.auditScores,
+      compare: state.auditCompare
     });
     const warnings = revisionWarnings(view.oldPage, view.newPage);
     if (!view.newPage.modules || !view.newPage.modules.length) {
@@ -953,8 +955,14 @@
     const locLabel = host.querySelector("[data-rw='loc']")?.closest("label");
 
     if (modes) {
-      modes.innerHTML = "";
-      modes.hidden = true;
+      modes.innerHTML = `
+        <button class="hwgc-rw-mode${state.auditCompare === "diff" ? " active" : ""}" data-rw-audit-compare="diff">${escapeHtml(
+          t("audit.compare.diff", "diff")
+        )}</button>
+        <button class="hwgc-rw-mode${state.auditCompare === "entry_page_v2" ? " active" : ""}" data-rw-audit-compare="entry_page_v2">${escapeHtml(
+          t("audit.compare.version", "entry_page_v2")
+        )}</button>`;
+      modes.hidden = false;
     }
     if (menu) menu.hidden = true;
     if (locLabel) locLabel.hidden = true;
@@ -2053,6 +2061,12 @@
   }
 
   async function onClick(event) {
+    const auditCompare = event.target.closest("[data-rw-audit-compare]");
+    if (auditCompare) {
+      state.auditCompare = auditCompare.getAttribute("data-rw-audit-compare") || "diff";
+      renderAudit();
+      return;
+    }
     const mode = event.target.closest("[data-rw-mode]");
     if (mode) {
       state.mode = mode.getAttribute("data-rw-mode") || "first";
@@ -2176,6 +2190,7 @@
     state.auditTypes = Object.create(null);
     state.auditScores = Object.create(null);
     state.auditOpen = Object.create(null);
+    state.auditCompare = "diff";
   }
 
   function installEditorStoreListener() {
