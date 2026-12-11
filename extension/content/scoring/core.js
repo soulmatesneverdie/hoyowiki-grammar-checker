@@ -144,6 +144,7 @@
     "Дополнительная информация": "Additional Information",
     "Дополнительно": "Additional Information",
     "Подробности": "Properties",
+    "Подробнее": "Properties",
     "Детали": "Properties",
     "Свойства": "Properties",
     "Временная шкала": "Timeline",
@@ -218,6 +219,7 @@
     "Đặc Tính": "Properties",
     "Eigenschaften": "Properties",
     "상세": "Properties",
+    "詳細": "Properties",
     "相关信息": "Properties",
     "相關資訊": "Properties",
     "Menciones": "Mentions",
@@ -441,6 +443,7 @@
     "banco della creazione": "crafting",
     "altre fonti": "other ways",
     "mappa interattiva": "location",
+    "zona sulla mappa": "location",
     "negozio": "shop",
     "articoli correlati": "related items",
     "ascensione dei personaggi": "character ascension",
@@ -475,6 +478,8 @@
     "conquista": "achievements",
     "conquistas": "achievements",
     "crônicas valorosas": "valiant chronicles",
+    "crónicas valorosas": "valiant chronicles",
+    "хроники доблести": "valiant chronicles",
     "itens relacionados": "related items",
     "ascensão de arma": "weapon ascension",
     "fabricação": "crafting",
@@ -542,6 +547,7 @@
     "天賦": "talent ascension",
     "위치": "location",
     "관련 업적": "achievements",
+    "「전설의 길」 목표": "valiant chronicles",
     "속성": "attributes",
     "요리": "cooking",
     "제작": "crafting",
@@ -4056,6 +4062,7 @@
   }
 
   function enemySectionKind(title) {
+    if (String(title || "").trim().toLowerCase() === "obiettivi") return "achievements";
     const value = sectionEnglish(title);
     if (!value) return "";
     if (
@@ -4120,6 +4127,16 @@
         !heading.closest(".entry-common-module-title") &&
         !heading.closest(".ed-module-title")
     );
+    const english = (scoringEnv() || {}).english;
+    const englishHtml =
+      english && english.html ? english.html[String(module.id || "")] || "" : "";
+    const englishHeadings = englishHtml
+      ? [
+          ...new DOMParser()
+            .parseFromString(englishHtml, "text/html")
+            .querySelectorAll("h1, h2, h3, h4")
+        ].map((heading) => heading.innerText || heading.textContent || "")
+      : [];
     const stats = new Map();
     for (const table of root.querySelectorAll("table")) {
       const tableHeadings = [...table.querySelectorAll("h1, h2, h3, h4")];
@@ -4157,7 +4174,18 @@
         ceiling = level(heading);
         kind = enemySectionKind(heading.innerText || heading.textContent || "");
       }
-      if (!kind) continue;
+      const nearest = above.length ? above[above.length - 1] : null;
+      const nearestTitle = nearest ? nearest.innerText || nearest.textContent || "" : "";
+      if (!kind && nearest && englishHeadings.length === headings.length) {
+        const index = headings.indexOf(nearest);
+        if (index >= 0) kind = enemySectionKind(englishHeadings[index] || "");
+      }
+      if (!kind) {
+        if (String(nearestTitle || "").trim()) {
+          flagUnrecognizedSection("Enemies and Monsters", nearestTitle, module.title);
+        }
+        continue;
+      }
       const item = stats.get(kind) || {
         tables: 0,
         rows: 0,

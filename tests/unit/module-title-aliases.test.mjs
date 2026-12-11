@@ -8,6 +8,8 @@ test("recognised local module titles are not overridden by English name by id", 
   assert.equal(core.moduleEnglishTitle("属性", "customize", "Additional Information"), "Attributes");
   assert.equal(core.moduleEnglishTitle("Dialogo", "customize", "Additional Information"), "Dialogue");
   assert.equal(core.moduleEnglishTitle("Dialoghi", "customize", "Additional Information"), "Dialogue");
+  assert.equal(core.moduleEnglishTitle("Подробнее", "customize", "Additional Information"), "Properties");
+  assert.equal(core.moduleEnglishTitle("詳細", "customize", "Additional Information"), "Properties");
   assert.equal(core.moduleEnglishTitle("总览", "customize", "Overview"), "Overview");
   assert.equal(core.moduleEnglishTitle("Совершенно новое", "customize", "Overview"), "Overview");
   const reference = core.englishReference({
