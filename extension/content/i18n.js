@@ -154,7 +154,7 @@
       "audit.status.unpublished": "unpublished",
       "audit.module": "Module",
       "audit.compare.diff": "diff",
-      "audit.compare.version": "Compare with the published article",
+      "audit.compare.version": "Compare with the published entry",
       "delta.none": "no changes",
       "audit.newMissing": "The new version did not load or has no modules.",
       "audit.oldMissing": "The published version is empty: everything counts as a first fill.",
