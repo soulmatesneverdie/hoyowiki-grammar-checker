@@ -4,7 +4,7 @@ import { coreWindow, rulesFor } from "../helpers/core-node.mjs";
 
 const ENTRY_ID = "13747";
 
-function auditEnemy({ lang, heading, englishHeading, moduleName }) {
+function auditEnemy({ lang, heading, englishHeading, moduleName, html, englishHtml }) {
   const { core } = coreWindow(lang);
   const rules = rulesFor(core, {});
   const page = (html, name) => ({
@@ -24,11 +24,13 @@ function auditEnemy({ lang, heading, englishHeading, moduleName }) {
     ]
   });
   const table = "<table><tbody><tr><td><p>Text.</p></td></tr></tbody></table>";
-  const newPage = page(`<h3>${heading}</h3>${table}`, moduleName);
+  const newPage = page(html || `<h3>${heading}</h3>${table}`, moduleName);
   const oldPage = page("", "");
-  const english = englishHeading
-    ? core.englishReference(page(`<h3>${englishHeading}</h3>${table}`, "Properties"))
-    : null;
+  const english = englishHtml
+    ? core.englishReference(page(englishHtml, "Properties"))
+    : englishHeading
+      ? core.englishReference(page(`<h3>${englishHeading}</h3>${table}`, "Properties"))
+      : null;
   const pages = [newPage, english && english.page].filter(Boolean);
   const env = {
     rules,
@@ -142,4 +144,28 @@ test("unknown enemy heading without an English reference is flagged", () => {
   assert.ok(flag, "unrecognized section flag must exist");
   assert.equal(flag.family, "Enemies and Monsters");
   assert.equal(flag.module, "Proprietà");
+});
+
+test("English fallback aligns headings by level, not by total position", () => {
+  const table = (text) => `<table><tbody><tr><td><p>${text}</p></td></tr></tbody></table>`;
+  const localHtml =
+    `<h1>Source</h1>${table("A")}` +
+    `<h2>Carte interactive</h2>${table("B")}` +
+    `<h3>Teyvat</h3>${table("C")}` +
+    `<h1>Succès</h1>${table("D")}`;
+  const englishHtml =
+    `<h1>Location</h1>${table("A")}` +
+    `<h3>Interactive Map</h3>${table("B")}` +
+    `<h1>Tutorial</h1>${table("C")}` +
+    `<h1>Achievements</h1>${table("D")}`;
+  const { view, row } = auditEnemy({
+    lang: "fr-fr",
+    moduleName: "Propriétés",
+    html: localHtml,
+    englishHtml
+  });
+  assert.equal(row.suggested, 40);
+  const flag = (view.sectionFlags || []).find((item) => item.title === "Source");
+  assert.ok(flag, "the unmatched level-one heading must be flagged");
+  assert.equal(flag.family, "Enemies and Monsters");
 });

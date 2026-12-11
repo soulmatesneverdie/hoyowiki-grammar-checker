@@ -4127,16 +4127,27 @@
         !heading.closest(".entry-common-module-title") &&
         !heading.closest(".ed-module-title")
     );
+    const levelOf = (heading) =>
+      Number(String(heading.tagName || "").replace(/\D/g, "")) || 7;
+    const localByLevel = new Map();
+    for (const heading of headings) {
+      const level = levelOf(heading);
+      if (!localByLevel.has(level)) localByLevel.set(level, []);
+      localByLevel.get(level).push(heading);
+    }
     const english = (scoringEnv() || {}).english;
     const englishHtml =
       english && english.html ? english.html[String(module.id || "")] || "" : "";
-    const englishHeadings = englishHtml
-      ? [
-          ...new DOMParser()
-            .parseFromString(englishHtml, "text/html")
-            .querySelectorAll("h1, h2, h3, h4")
-        ].map((heading) => heading.innerText || heading.textContent || "")
-      : [];
+    const englishByLevel = new Map();
+    if (englishHtml) {
+      for (const heading of new DOMParser()
+        .parseFromString(englishHtml, "text/html")
+        .querySelectorAll("h1, h2, h3, h4")) {
+        const level = levelOf(heading);
+        if (!englishByLevel.has(level)) englishByLevel.set(level, []);
+        englishByLevel.get(level).push(heading.innerText || heading.textContent || "");
+      }
+    }
     const stats = new Map();
     for (const table of root.querySelectorAll("table")) {
       const tableHeadings = [...table.querySelectorAll("h1, h2, h3, h4")];
@@ -4165,20 +4176,23 @@
       const above = headings.filter(
         (candidate) => candidate.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING
       );
-      const level = (heading) => Number(String(heading.tagName || "").replace(/\D/g, "")) || 7;
       let kind = "";
       let ceiling = 8;
       for (let index = above.length - 1; index >= 0 && !kind; index -= 1) {
         const heading = above[index];
-        if (level(heading) >= ceiling) continue;
-        ceiling = level(heading);
+        if (levelOf(heading) >= ceiling) continue;
+        ceiling = levelOf(heading);
         kind = enemySectionKind(heading.innerText || heading.textContent || "");
       }
       const nearest = above.length ? above[above.length - 1] : null;
       const nearestTitle = nearest ? nearest.innerText || nearest.textContent || "" : "";
-      if (!kind && nearest && englishHeadings.length === headings.length) {
-        const index = headings.indexOf(nearest);
-        if (index >= 0) kind = enemySectionKind(englishHeadings[index] || "");
+      if (!kind && nearest) {
+        const sameLevel = localByLevel.get(levelOf(nearest)) || [];
+        const english = englishByLevel.get(levelOf(nearest)) || [];
+        if (sameLevel.length && sameLevel.length === english.length) {
+          const index = sameLevel.indexOf(nearest);
+          if (index >= 0) kind = enemySectionKind(english[index] || "");
+        }
       }
       if (!kind) {
         if (String(nearestTitle || "").trim()) {
