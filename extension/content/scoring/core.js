@@ -4727,7 +4727,11 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     {
       name: "Free-form modules",
       sectionBase: true,
-      claims: (menu, module) => isFreeFormModule(module) && !freeFormExcluded(menu, module),
+      claims: (menu, module) =>
+        isFreeFormModule(module) &&
+        (isOverviewModule(module, menu) ||
+          isOverviewLikeModule(module, menu) ||
+          !freeFormExcluded(menu, module)),
       summarize: stateSummary((module, context) => {
         if (!moduleHasContent(module)) return [];
         const result = articleModuleRows(module, {
