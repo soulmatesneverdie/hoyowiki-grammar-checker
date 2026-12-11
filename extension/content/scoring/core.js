@@ -474,6 +474,7 @@
     "utilidade": "usage",
     "conquista": "achievements",
     "conquistas": "achievements",
+    "crônicas valorosas": "valiant chronicles",
     "itens relacionados": "related items",
     "ascensão de arma": "weapon ascension",
     "fabricação": "crafting",
@@ -4069,7 +4070,7 @@
       return "location";
     }
     if (
-      /valiant chronicles|хроники доблести|achievement|достижени|success|logro|trophée|erfolg|obiettivo|prestasi|実績|업적|成就|ความสำเร็จ|thành tựu|başarım/.test(
+      /valiant chronicles|хроники доблести|achievement|достижени|success|logro|trophée|erfolg|obiettivo|prestasi|crônicas|crónicas|実績|업적|成就|ความสำเร็จ|thành tựu|başarım/.test(
         value
       )
     ) {
