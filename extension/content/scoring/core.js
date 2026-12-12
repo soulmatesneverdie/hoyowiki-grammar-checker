@@ -217,6 +217,18 @@
     "Propiedades": "Properties",
     "Propriedades": "Properties",
     "Notícias": "Media",
+    "Media": "Media",
+    "Média": "Media",
+    "Mídia": "Media",
+    "Medien": "Media",
+    "Medios": "Media",
+    "メディア": "Media",
+    "미디어": "Media",
+    "媒体": "Media",
+    "媒體": "Media",
+    "มีเดีย": "Media",
+    "Truyền Thông": "Media",
+    "Medya": "Media",
     "Đặc Tính": "Properties",
     "Eigenschaften": "Properties",
     "상세": "Properties",
@@ -270,6 +282,14 @@
     "대화": "Dialogue",
     "对话": "Dialogue",
     "對話": "Dialogue",
+    "Dialogue": "Dialogue",
+    "Dialogues": "Dialogue",
+    "Dialogo": "Dialogue",
+    "Dialoghi": "Dialogue",
+    "Dialoge": "Dialogue",
+    "対話": "Dialogue",
+    "会話": "Dialogue",
+    "บทสนทนา": "Dialogue",
     "Священный призыв семерых": "Genius Invokation TCG Stage",
     "Invocación de los Sabios": "Genius Invokation TCG Stage",
     "Invocation des Sept : Défis d'aventure": "Genius Invokation TCG Stage",
@@ -464,7 +484,7 @@
     "origen": "source",
     "ubicación": "location",
     "uso": "usage",
-    "obtención": "obtaining",
+    "obtención": "source",
     "materiales relacionados": "related materials",
     "tienda": "shop",
     "cocina": "cooking",
@@ -491,7 +511,7 @@
     "хроники доблести": "valiant chronicles",
     "itens relacionados": "related items",
     "ascensão de arma": "weapon ascension",
-    "fabricação": "crafting",
+    "fabricação": "forging",
     "loja": "shop",
     "properti": "properties",
     "lokasi awal": "starting location",
@@ -569,7 +589,145 @@
     "การสรรสร้าง": "crafting",
     "ได้รับจากช่องทางอื่น ๆ": "other ways",
     "สถานที่": "location",
-    "ร้านค้า": "shop"
+    "ร้านค้า": "shop",
+    "обучение": "tutorial",
+    "обучения": "tutorial",
+    "обучающие материалы": "tutorial",
+    "anleitung": "tutorial",
+    "tutoriale": "tutorial",
+    "チュートリアル": "tutorial",
+    "튜토리얼": "tutorial",
+    "教程": "tutorial",
+    "教學": "tutorial",
+    "สอน": "tutorial",
+    "hướng dẫn": "tutorial",
+    "eğitim": "tutorial",
+    "гайд": "guide",
+    "руководство": "guide",
+    "guía": "guide",
+    "guia": "guide",
+    "leitfaden": "guide",
+    "guida": "guide",
+    "攻略": "guide",
+    "ガイド": "guide",
+    "가이드": "guide",
+    "แนวทาง": "guide",
+    "rehber": "guide",
+    "местоположение": "location",
+    "интерактивная карта": "location",
+    "localisation": "location",
+    "fundort": "location",
+    "posizione": "location",
+    "ローケーション": "location",
+    "位置": "location",
+    "vị trí": "location",
+    "vị trí thoại": "dialogue location",
+    "localização": "location",
+    "достижения": "achievements",
+    "logro": "achievements",
+    "trophée": "achievements",
+    "erfolg": "achievements",
+    "prestasi": "achievements",
+    "crônicas": "achievements",
+    "crónicas": "achievements",
+    "実績": "achievements",
+    "업적": "achievements",
+    "成就": "achievements",
+    "ความสำเร็จ": "achievements",
+    "thành tựu": "achievements",
+    "başarım": "achievements",
+    "анимация": "animations",
+    "анимации": "animations",
+    "animazione": "animations",
+    "animación": "animations",
+    "animação": "animations",
+    "animações": "animations",
+    "animationen": "animations",
+    "アニメーション": "animations",
+    "애니메이션": "animations",
+    "动画": "animations",
+    "動畫": "animations",
+    "แอนิเมชัน": "animations",
+    "hoạt ảnh": "animations",
+    "animasyon": "animations",
+    "медиа": "media",
+    "média": "media",
+    "medien": "media",
+    "medios": "media",
+    "mídia": "media",
+    "notícias": "media",
+    "メディア": "media",
+    "미디어": "media",
+    "媒体": "media",
+    "媒體": "media",
+    "มีเดีย": "media",
+    "truyền thông": "media",
+    "medya": "media",
+    "дополнительно": "additional information",
+    "дополнительная информация": "additional information",
+    "información adicional": "additional information",
+    "outras informações": "additional information",
+    "thông tin khác": "additional information",
+    "weitere informationen": "additional information",
+    "더 알아보기": "additional information",
+    "更多信息": "additional information",
+    "更多資訊": "additional information",
+    "ulteriori informazioni": "additional information",
+    "autres informations": "additional information",
+    "もっと知る": "additional information",
+    "музыка": "music",
+    "получаемые ресурсы": "loot",
+    "ресурсы": "loot",
+    "butin": "loot",
+    "botín": "loot",
+    "botin": "loot",
+    "beute": "loot",
+    "droga": "loot",
+    "戦利品": "loot",
+    "드롭": "loot",
+    "ของที่ได้รับ": "loot",
+    "vật phẩm nhận được": "loot",
+    "ganimet": "loot",
+    "источник": "source",
+    "получение": "source",
+    "fuente": "source",
+    "quelle": "source",
+    "sumber": "source",
+    "nguồn": "source",
+    "ковка": "forging",
+    "forge": "forging",
+    "forgiatura": "forging",
+    "schmieden": "forging",
+    "penempaan": "forging",
+    "связанное оружие": "related weapons",
+    "armes associées": "related weapons",
+    "armes liées": "related weapons",
+    "armi correlate": "related weapons",
+    "armas relacionadas": "related weapons",
+    "verwandte waffen": "related weapons",
+    "senjata terkait": "related weapons",
+    "vũ khí liên quan": "related weapons",
+    "рекомендуемые персонажи": "recommended characters",
+    "рекомендации по персонажам": "recommended characters",
+    "personnages conseillés": "recommended characters",
+    "personnages recommandés": "recommended characters",
+    "personaggi consigliati": "recommended characters",
+    "personajes recomendados": "recommended characters",
+    "personagens recomendados": "recommended characters",
+    "empfohlene charaktere": "recommended characters",
+    "nhân vật đề xuất": "recommended characters",
+    "диалог": "dialogue",
+    "диалоги": "dialogue",
+    "dialogues": "dialogue",
+    "dialog": "dialogue",
+    "hội thoại": "dialogue",
+    "thoại": "dialogue",
+    "대화": "dialogue",
+    "对话": "dialogue",
+    "對話": "dialogue",
+    "対話": "dialogue",
+    "会話": "dialogue",
+    "บทสนทนา": "dialogue"
   };
 
   const KNOWN_ENGLISH_TITLES = {};
@@ -2738,7 +2896,11 @@
     return (rule.sections || []).some((section) => /^media$/i.test(String(section).trim()));
   }
 
-  const MEDIA_MODULE_NAME = /^(media|медиа|メディア|미디어|媒體|媒体|média|medien|medios|mídia|notícias)$/i;
+  function isMediaTitle(name) {
+    const text = String(name || "").trim();
+    if (!text) return false;
+    return translateModule(text).toLowerCase() === "media" || sectionEnglish(text) === "media";
+  }
 
   const TT_STORY_HEADING = /^(информация о[^:]*?задании|quest information)/i;
 
@@ -2848,8 +3010,8 @@
 
   function isMediaModule(module) {
     if (!module) return false;
-    return [module.title, module.titleEn, module.name, module.englishName].some(
-      (name) => MEDIA_MODULE_NAME.test(String(name || "").trim())
+    return [module.title, module.titleEn, module.name, module.englishName].some((name) =>
+      isMediaTitle(name)
     );
   }
 
@@ -3390,10 +3552,11 @@
   }
 
   function isDialogueModule(module) {
-    const title = String(module.titleEn || module.title || "").trim();
-    return (
-      /^(dialogue|диалоги|диалог)$/i.test(title) ||
-      /диалог|diálog/i.test(String(module.title || ""))
+    return [module.title, module.titleEn].some(
+      (title) =>
+        String(englishSectionName(title || "") || "")
+          .trim()
+          .toLowerCase() === "dialogue"
     );
   }
 
@@ -3621,7 +3784,7 @@
         if (row) rows.push({ ...row, sectionKey });
       };
       if (section.tables.length) {
-        if (MEDIA_MODULE_NAME.test(section.title) || MEDIA_MODULE_NAME.test(english)) {
+        if (isMediaTitle(section.title) || isMediaTitle(english)) {
           const holder = document.createElement("div");
           holder.append(...section.tables.map((table) => table.cloneNode(true)));
           const { rich, link } = mediaEntriesInElement(holder);
@@ -3717,24 +3880,24 @@
     if (!isPropertiesModule(module)) return null;
     const rows = [];
     const sections = headingSections(module) || [];
-    const SOURCE = /^(source|источник|получение|origine|origem|fonte|fuente|obtención|quelle|sumber|nguồn)$/i;
-    const FORGING = /^(forging|ковка|forge|forgiatura|fabricação|forja|schmieden|penempaan|rèn)$/i;
-    const RELATED =
-      /^(related weapons|связанное оружие|armes associées|armes liées|armi correlate|armas relacionadas|verwandte waffen|senjata terkait|vũ khí liên quan)$/i;
-    const RECOMMENDED =
-      /^(recommended characters|рекомендуемые персонажи|рекомендации по персонажам|personnages conseillés|personnages recommandés|personaggi consigliati|personajes recomendados|personagens recomendados|empfohlene charaktere|nhân vật đề xuất)$/i;
-    const handled = {
-      test: (title) => SOURCE.test(title) || FORGING.test(title) || RELATED.test(title) || RECOMMENDED.test(title)
+    const kinds = new Set(["source", "forging", "related weapons", "recommended characters"]);
+    const kindOf = (title, titleEn) => {
+      const canonical = String(titleEn || englishSectionName(title || "") || "")
+        .trim()
+        .toLowerCase();
+      if (kinds.has(canonical)) return canonical;
+      const fromTitle = sectionEnglish(title || "");
+      return kinds.has(fromTitle) ? fromTitle : canonical;
     };
     for (const section of sections) {
-      const title = String(section.title || "").trim();
-      if (SOURCE.test(title)) {
+      const kind = kindOf(section.title, section.titleEn);
+      if (kind === "source") {
         const row = decidedRow(module, "weapons.source", `weapon-source-${section.index}`, "Source", 1);
         if (row) rows.push(row);
-      } else if (FORGING.test(title)) {
+      } else if (kind === "forging") {
         const row = decidedRow(module, "weapons.forging", `weapon-forging-${section.index}`, "Forging", 1);
         if (row) rows.push(row);
-      } else if (RECOMMENDED.test(title)) {
+      } else if (kind === "recommended characters") {
         const cards = section.tables.reduce((sum, table) => sum + table.querySelectorAll("custom-entry").length, 0);
         const quantity = cards || Number(section.dataRows) || 0;
         const row =
@@ -3748,14 +3911,13 @@
             "character"
           );
         if (row) rows.push(row);
-      } else if (RELATED.test(title)) {
+      } else if (kind === "related weapons") {
         const row = decidedRow(module, "weapons.relatedWeapons", `weapon-related-${section.index}`, "Related Weapons", 1);
         if (row) rows.push(row);
       }
     }
     for (const subsection of module.subsections || []) {
-      const title = String(subsection.titleEn || subsection.title || "").trim();
-      if (handled.test(title)) continue;
+      if (kinds.has(kindOf(subsection.title, subsection.titleEn))) continue;
       rows.push(...genericSubsectionRows(subsection, candidates, allModules));
     }
     return rows.length ? rows : null;
@@ -4071,61 +4233,46 @@
   }
 
   function enemySectionKind(title) {
-    if (String(title || "").trim().toLowerCase() === "obiettivi") return "achievements";
-    const value = sectionEnglish(title);
-    if (!value) return "";
-    if (
-      /tutorial|обучени|training|tutoriel|tutoriale|anleitung|チュートリアル|튜토리얼|教程|教學|สอน|hướng dẫn|eğitim/.test(
-        value
-      )
-    ) {
-      return "tutorial";
+    const canonical = sectionEnglish(title);
+    if (!canonical) return "";
+    switch (canonical) {
+      case "tutorial":
+      case "tutorials":
+      case "training":
+        return "tutorial";
+      case "guide":
+        return "guide";
+      case "location":
+      case "locations":
+      case "interactive map":
+        return "location";
+      case "achievements":
+      case "achievement":
+      case "valiant chronicles":
+      case "success":
+        return "achievements";
+      case "animations":
+      case "animation":
+        return "animations";
+      case "media":
+      case "multimedia":
+        return "media";
+      case "additional":
+      case "additional info":
+      case "additional information":
+        return "additional";
+      case "music":
+        return "music";
+      case "loot":
+      case "dropped by":
+      case "drop":
+      case "drops":
+      case "resources":
+      case "resource":
+        return "loot";
+      default:
+        return "";
     }
-    if (
-      /guide|гайд|руководство|guía|guia|leitfaden|guida|攻略|ガイド|가이드|แนวทาง|rehber/.test(
-        value
-      )
-    ) {
-      return "guide";
-    }
-    if (
-      /location|местоположени|interactive map|интерактивная карта|ubicación|localisation|fundort|posizione|ローケーション|位置|위치|สถานที่|vị trí|konum/.test(
-        value
-      )
-    ) {
-      return "location";
-    }
-    if (
-      /valiant chronicles|хроники доблести|achievement|достижени|success|logro|trophée|erfolg|obiettivo|prestasi|crônicas|crónicas|実績|업적|成就|ความสำเร็จ|thành tựu|başarım/.test(
-        value
-      )
-    ) {
-      return "achievements";
-    }
-    if (
-      /animation|анимаци|animazione|animación|animação|animationen|アニメーション|애니메이션|动画|動畫|แอนิเมชัน|hoạt ảnh|animasyon/.test(
-        value
-      )
-    ) {
-      return "animations";
-    }
-    if (
-      /media|медиа|média|medien|medios|multimedia|メディア|미디어|媒体|媒體|มีเดีย|truyền thông|medya/.test(
-        value
-      )
-    ) {
-      return "media";
-    }
-    if (/additional|дополнительно/.test(value)) return "additional";
-    if (/^music$|^музыка$/.test(value.trim())) return "music";
-    if (
-      /loot|получаемые ресурсы|ресурсы|drops?|resources|butin|botín|botin|beute|droga|戦利品|드롭|掉落|ของที่ได้รับ|vật phẩm nhận được|ganimet/.test(
-        value
-      )
-    ) {
-      return "loot";
-    }
-    return "";
   }
 
   function enemyModuleStats(module) {
