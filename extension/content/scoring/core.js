@@ -216,6 +216,7 @@
     "Обучающие материалы": "Tutorial",
     "Propiedades": "Properties",
     "Propriedades": "Properties",
+    "Notícias": "Media",
     "Đặc Tính": "Properties",
     "Eigenschaften": "Properties",
     "상세": "Properties",
@@ -391,6 +392,10 @@
       "banner",
       "event wish",
       "event wishes",
+      "chronicled wish",
+      "chronicled wishes",
+      "standard wish",
+      "standard wishes",
       "source event wish",
       "prayer",
       "молитва",
@@ -473,6 +478,10 @@
     "objetivos da missão": "quest objectives",
     "personagens": "characters",
     "fonte": "source",
+    "origem": "source",
+    "oração de evento de arma": "event wish",
+    "registro de oração": "chronicled wish",
+    "oração comum": "standard wish",
     "mapa interativo": "location",
     "utilidade": "usage",
     "conquista": "achievements",
@@ -2729,7 +2738,7 @@
     return (rule.sections || []).some((section) => /^media$/i.test(String(section).trim()));
   }
 
-  const MEDIA_MODULE_NAME = /^(media|медиа|メディア|미디어|媒體|媒体|média|medien|medios|mídia)$/i;
+  const MEDIA_MODULE_NAME = /^(media|медиа|メディア|미디어|媒體|媒体|média|medien|medios|mídia|notícias)$/i;
 
   const TT_STORY_HEADING = /^(информация о[^:]*?задании|quest information)/i;
 
@@ -3708,7 +3717,7 @@
     if (!isPropertiesModule(module)) return null;
     const rows = [];
     const sections = headingSections(module) || [];
-    const SOURCE = /^(source|источник|получение|origine|fonte|fuente|obtención|quelle|sumber|nguồn)$/i;
+    const SOURCE = /^(source|источник|получение|origine|origem|fonte|fuente|obtención|quelle|sumber|nguồn)$/i;
     const FORGING = /^(forging|ковка|forge|forgiatura|fabricação|forja|schmieden|penempaan|rèn)$/i;
     const RELATED =
       /^(related weapons|связанное оружие|armes associées|armes liées|armi correlate|armas relacionadas|verwandte waffen|senjata terkait|vũ khí liên quan)$/i;
