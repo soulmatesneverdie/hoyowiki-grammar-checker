@@ -4233,7 +4233,7 @@
   }
 
   function enemySectionKind(title) {
-    const canonical = sectionEnglish(title);
+    const canonical = String(sectionEnglish(title) || "").toLowerCase();
     if (!canonical) return "";
     switch (canonical) {
       case "tutorial":
