@@ -184,6 +184,7 @@
     "Recomendaciones de equipamiento y compañeros de equipo": "Weapon and Artifact Recommendations",
     "Recomendações de Armas, Artefatos e Times": "Weapon and Artifact Recommendations",
     "Visão Geral do Personagem": "Talent Overview",
+    "Visão Geral": "Overview",
     "Relations": "Relationships",
     "Цели задания": "Quest objectives",
     "Прохождение": "Walkthrough",
@@ -736,7 +737,11 @@
     "對話": "dialogue",
     "対話": "dialogue",
     "会話": "dialogue",
-    "บทสนทนา": "dialogue"
+    "บทสนทนา": "dialogue",
+    "танец вьюги в сизой чаще": "a dance of snowy tides and hoarfrost groves",
+    "элегия пыли и света фонаря": "elegy of dust and lamplight",
+    "danza de las mareas nevadas y las arboledas escarchadas": "a dance of snowy tides and hoarfrost groves",
+    "dança da neve e da floresta": "a dance of snowy tides and hoarfrost groves"
   };
 
   const KNOWN_ENGLISH_TITLES = {};
@@ -997,7 +1002,7 @@
       return "archon";
     }
     if (/^(sub)?(areas?|locations?)$/.test(value) && /definitions?/.test(menuValue)) {
-      return "areas";
+      return "subareas";
     }
     if (/^buildings?$/.test(value) && /groups?/.test(menuValue)) {
       return "building";
@@ -1010,7 +1015,7 @@
       /^(sub)?(areas?|locations?)$/.test(value) &&
       /affiliations?|groups?|nations?/.test(menuValue)
     ) {
-      return "locations";
+      return "subareas";
     }
     return "";
   }
@@ -1032,10 +1037,19 @@
   function moduleLoreKind(item, menu) {
     const module = item.module || {};
     if (isGeographyProperties(translateMenu(menu) || menu, module)) return "";
-    const titles = moduleTopLevelTitles(module);
-    for (const title of titles) {
-      const kind = loreSectionKind(title, menu);
-      if (kind) return kind;
+    const canonicalTitle = String(
+      englishSectionName(module.titleEn || module.title || "") || ""
+    )
+      .trim()
+      .toLowerCase();
+    const titles = ["overview", "properties", "details", "detail"].includes(canonicalTitle)
+      ? [module.titleEn || module.title || ""]
+      : moduleTopLevelTitles(module);
+    for (let index = 0; index < titles.length; index += 1) {
+      const kind = loreSectionKind(titles[index], menu);
+      if (!kind) continue;
+      if (index > 0 && kind === "subareas") continue;
+      return kind;
     }
     return "";
   }
@@ -1043,20 +1057,55 @@
   function loreRowMatchesKind(row, kind) {
     const text = `${row.name || ""} ${row.notes || ""}`;
     if (kind === "lore") return /\(lore\)|lore|лор/i.test(text);
-    if (kind === "areas") return /subarea|area|област/i.test(text);
+    if (kind === "subareas") return /subarea|areas?|locations?|локаци|област/i.test(text);
     if (kind === "archon") return /archon quest|задани/i.test(text);
     if (kind === "event") return /event|событ/i.test(text);
     if (kind === "building") return /building|здан/i.test(text);
     if (kind === "government") return /government|правительств/i.test(text);
     if (kind === "oceanids") return /oceanid|океанид/i.test(text);
-    if (kind === "locations") {
-      return /locations?|areas?|subarea|локаци|област/i.test(text);
-    }
     return false;
   }
 
   function loreRowsForKind(rows, kind) {
     return (rows || []).filter((row) => loreRowMatchesKind(row, kind));
+  }
+
+  function parenthesizedPartKey(name) {
+    const match = String(name || "").match(/\(([^()]*)\)\s*$/);
+    return match && match[1].trim() ? slug(match[1]) : "";
+  }
+
+  function lorePartRows(module, sheetRows, usedRows) {
+    const root =
+      module && module.customHtml != null ? htmlElement(module.customHtml) : moduleRoot(module);
+    const split = splitAtHeadings(root, { tableHeadings: true });
+    if (!split.length) return null;
+    const level = Math.min(...split.map((section) => section.level));
+    const parts = split.filter((section) => section.level === level);
+    const rows = (sheetRows || []).filter(
+      (row) => !usedRows.has(row) && parenthesizedPartKey(row.name)
+    );
+    if (!parts.length || !rows.length) return null;
+    const picked = new Set();
+    const matchedParts = new Set();
+    const chosen = [];
+    parts.forEach((part, index) => {
+      const key = slug(englishSectionName(part.title));
+      const row = key
+        ? rows.find((candidate) => !picked.has(candidate) && parenthesizedPartKey(candidate.name) === key)
+        : null;
+      if (!row) return;
+      picked.add(row);
+      matchedParts.add(index);
+      chosen.push(row);
+    });
+    if (!chosen.length) return null;
+    const remainingParts = parts.filter((part, index) => !matchedParts.has(index));
+    rows
+      .filter((row) => !picked.has(row))
+      .slice(0, remainingParts.length)
+      .forEach((row) => chosen.push(row));
+    return chosen;
   }
 
   function loreResults(items, menu, checklist, special) {
@@ -1086,11 +1135,14 @@
         reward = roundReward(words * specialLoreRate(item.module));
         localization = roundReward(reward * 0.7);
       } else {
-        let chosen = loreRowsForKind(sheetRows, kind).filter((row) => !usedRows.has(row));
-        if (!chosen.length) {
-          chosen = sheetRows.filter(
-            (row) => !usedRows.has(row) && !/[()]/.test(String(row.name || ""))
-          );
+        let chosen = lorePartRows(item.module, sheetRows, usedRows);
+        if (!chosen) {
+          chosen = loreRowsForKind(sheetRows, kind).filter((row) => !usedRows.has(row));
+          if (!chosen.length) {
+            chosen = sheetRows.filter(
+              (row) => !usedRows.has(row) && !/[()]/.test(String(row.name || ""))
+            );
+          }
         }
         if (!chosen.length) chosen = sheetRows.filter((row) => !usedRows.has(row));
         if (!chosen.length) continue;
