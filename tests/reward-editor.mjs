@@ -92,7 +92,7 @@ assert.deepEqual(
 );
 assert.deepEqual(byTitle("Properties").subs, [], "одна строка раздела не нуждается в подзаголовке");
 assert.equal(byTitle("Properties").rows.length, 3, "каждый раздел Properties — отдельная строка");
-assert.equal(Number(result.total), 210, `итог всей статьи: ${result.total}`);
+assert.equal(Number(result.total), 240, `итог всей статьи: ${result.total}`);
 
 await context.close();
 console.log("editor reward OK");

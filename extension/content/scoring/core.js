@@ -3583,6 +3583,11 @@
   }
 
   function isPropertiesModule(module) {
+    if (
+      CARD_SHOP_TITLE.test(String(module.titleEn || module.title || "").trim())
+    ) {
+      return false;
+    }
     const menu = translateMenu(
       (scoringEnv().english && scoringEnv().english.menu) || ""
     );
