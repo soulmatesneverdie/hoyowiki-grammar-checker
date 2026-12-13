@@ -308,6 +308,7 @@
     "Loja": "Shop",
     "ร้านค้า": "Shop",
     "Cửa Hàng": "Shop",
+    "Tổng Quan": "Overview",
     "Negozio": "Shop",
     "商店": "Shop",
 
@@ -669,6 +670,8 @@
     "información adicional": "additional information",
     "outras informações": "additional information",
     "thông tin khác": "additional information",
+    "tổng quan": "overview",
+    "nhiệm vụ liên quan": "related quests",
     "weitere informationen": "additional information",
     "더 알아보기": "additional information",
     "更多信息": "additional information",
