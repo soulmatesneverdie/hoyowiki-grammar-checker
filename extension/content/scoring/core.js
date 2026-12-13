@@ -1054,20 +1054,27 @@
     return "";
   }
 
-  function loreRowMatchesKind(row, kind) {
-    const text = `${row.name || ""} ${row.notes || ""}`;
-    if (kind === "lore") return /\(lore\)|lore|лор/i.test(text);
-    if (kind === "subareas") return /subarea|areas?|locations?|локаци|област/i.test(text);
-    if (kind === "archon") return /archon quest|задани/i.test(text);
-    if (kind === "event") return /event|событ/i.test(text);
-    if (kind === "building") return /building|здан/i.test(text);
-    if (kind === "government") return /government|правительств/i.test(text);
-    if (kind === "oceanids") return /oceanid|океанид/i.test(text);
+  function loreKindMatchesText(text, kind) {
+    const value = String(text || "");
+    if (kind === "lore") return /\(lore\)|lore|лор/i.test(value);
+    if (kind === "subareas") return /subarea|areas?|locations?|локаци|област/i.test(value);
+    if (kind === "archon") return /archon quest|задани/i.test(value);
+    if (kind === "event") return /event|событ/i.test(value);
+    if (kind === "building") return /building|здан/i.test(value);
+    if (kind === "government") return /government|правительств/i.test(value);
+    if (kind === "oceanids") return /oceanid|океанид/i.test(value);
     return false;
   }
 
+  function loreRowMatchesKind(row, kind) {
+    return loreKindMatchesText(`${row.name || ""} ${row.notes || ""}`, kind);
+  }
+
   function loreRowsForKind(rows, kind) {
-    return (rows || []).filter((row) => loreRowMatchesKind(row, kind));
+    const list = rows || [];
+    const byName = list.filter((row) => loreKindMatchesText(row.name || "", kind));
+    if (byName.length) return byName;
+    return list.filter((row) => loreKindMatchesText(row.notes || "", kind));
   }
 
   function parenthesizedPartKey(name) {
@@ -1075,13 +1082,17 @@
     return match && match[1].trim() ? slug(match[1]) : "";
   }
 
-  function lorePartRows(module, sheetRows, usedRows) {
+  function moduleParts(module) {
     const root =
       module && module.customHtml != null ? htmlElement(module.customHtml) : moduleRoot(module);
     const split = splitAtHeadings(root, { tableHeadings: true });
-    if (!split.length) return null;
+    if (!split.length) return [];
     const level = Math.min(...split.map((section) => section.level));
-    const parts = split.filter((section) => section.level === level);
+    return split.filter((section) => section.level === level);
+  }
+
+  function lorePartRows(module, sheetRows, usedRows) {
+    const parts = moduleParts(module);
     const rows = (sheetRows || []).filter(
       (row) => !usedRows.has(row) && parenthesizedPartKey(row.name)
     );
@@ -1136,6 +1147,15 @@
         localization = roundReward(reward * 0.7);
       } else {
         let chosen = lorePartRows(item.module, sheetRows, usedRows);
+        if (!chosen && kind === "archon") {
+          const parts = moduleParts(item.module);
+          if (parts.length) {
+            const rows = sheetRows.filter(
+              (row) => !usedRows.has(row) && loreKindMatchesText(row.name || "", kind)
+            );
+            if (rows.length) chosen = rows.slice(0, parts.length);
+          }
+        }
         if (!chosen) {
           chosen = loreRowsForKind(sheetRows, kind).filter((row) => !usedRows.has(row));
           if (!chosen.length) {
