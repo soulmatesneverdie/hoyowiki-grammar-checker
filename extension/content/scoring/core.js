@@ -218,6 +218,7 @@
     "Propiedades": "Properties",
     "Propriedades": "Properties",
     "Notícias": "Media",
+    "Mangá": "Media",
     "Utilité": "Usage",
     "Media": "Media",
     "Média": "Media",
@@ -741,7 +742,9 @@
     "танец вьюги в сизой чаще": "a dance of snowy tides and hoarfrost groves",
     "элегия пыли и света фонаря": "elegy of dust and lamplight",
     "danza de las mareas nevadas y las arboledas escarchadas": "a dance of snowy tides and hoarfrost groves",
-    "dança da neve e da floresta": "a dance of snowy tides and hoarfrost groves"
+    "dança da neve e da floresta": "a dance of snowy tides and hoarfrost groves",
+    "паралогизм": "paralogism",
+    "paralogismo": "paralogism"
   };
 
   const KNOWN_ENGLISH_TITLES = {};
@@ -1082,6 +1085,15 @@
     return match && match[1].trim() ? slug(match[1]) : "";
   }
 
+  function archonRowNumbers(row) {
+    const match = String((row && row.name) || "").match(/(\d+(?:\s*,\s*\d+)*)\s*$/);
+    if (!match) return [];
+    return match[1]
+      .split(",")
+      .map((value) => Number(value.trim()))
+      .filter((value) => Number.isInteger(value));
+  }
+
   function moduleParts(module) {
     const root =
       module && module.customHtml != null ? htmlElement(module.customHtml) : moduleRoot(module);
@@ -1153,7 +1165,23 @@
             const rows = sheetRows.filter(
               (row) => !usedRows.has(row) && loreKindMatchesText(row.name || "", kind)
             );
-            if (rows.length) chosen = rows.slice(0, parts.length);
+            if (rows.length) {
+              const partKeys = parts
+                .map((part) => slug(englishSectionName(part.title)))
+                .filter(Boolean);
+              const matched = rows.filter((row) => {
+                if (
+                  archonRowNumbers(row).some(
+                    (number) => number >= 1 && number <= parts.length
+                  )
+                ) {
+                  return true;
+                }
+                const rowKey = slug(row.name || "");
+                return partKeys.some((key) => rowKey.includes(key));
+              });
+              chosen = matched.length ? matched : rows.slice(0, parts.length);
+            }
           }
         }
         if (!chosen) {
