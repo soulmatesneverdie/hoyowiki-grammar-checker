@@ -1854,6 +1854,9 @@
     if (banner) {
       fillBanner(banner, computed.warnings, computed);
     }
+    state.lastEditReward = Number(computed.totalMin) || 0;
+    state.siteExpected = state.lastEditReward;
+    updateSiteWarning();
     return computed;
   }
 
@@ -1890,6 +1893,8 @@
       const warnings = warningList(computed);
       fillBanner(banner, warnings, computed);
     }
+    state.siteExpected = Number(computed.totalMin) || 0;
+    updateSiteWarning();
 
     for (const moduleComputed of computed.modules) {
       const translated = state.translation[moduleComputed.module.key] === true;
@@ -2292,6 +2297,7 @@
       );
       state.siteObserver.observe(document.documentElement, {
         childList: true,
+        characterData: true,
         subtree: true,
         attributes: true,
         attributeFilter: ["style", "class", "aria-valuenow", "value"]
@@ -2302,6 +2308,12 @@
         const siteSignature = siteAssessmentSignature();
         if (siteSignature !== state.siteSignature) {
           state.siteSignature = siteSignature;
+          updateSiteWarning();
+        } else if (
+          state.siteWarningText &&
+          state.host &&
+          !state.host.querySelector("[data-rw='banner'] [data-rw-site-warning]")
+        ) {
           updateSiteWarning();
         }
         const pageKey = rewardPageKey();

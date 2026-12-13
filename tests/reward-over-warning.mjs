@@ -108,6 +108,22 @@ console.log("AGAIN", JSON.stringify(again));
 assert.match(again.text, /500/, `нет суммы 500 в предупреждении: ${again.text}`);
 
 await page.evaluate(() => {
+  const root = document.querySelector("#hwgc-root").shadowRoot;
+  root.querySelector("[data-rw-site-warning]")?.remove();
+});
+await page.waitForFunction(
+  () => {
+    const root = document.querySelector("#hwgc-root")?.shadowRoot;
+    return /выше ожидаемой/i.test(root?.querySelector("[data-rw='banner']")?.innerText || "");
+  },
+  { timeout: 8000 }
+);
+const afterWipe = await bannerState();
+console.log("AFTER WIPE", JSON.stringify(afterWipe));
+assert.match(afterWipe.text, /выше ожидаемой/i, `предупреждение не восстановлено после удаления узла: ${afterWipe.text}`);
+assert.match(afterWipe.text, /500/, `нет суммы 500 после восстановления: ${afterWipe.text}`);
+
+await page.evaluate(() => {
   document.querySelector("#self-dialog")?.remove();
 });
 await page.waitForFunction(
