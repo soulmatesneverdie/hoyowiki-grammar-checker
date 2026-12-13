@@ -2490,6 +2490,19 @@
       result.push(rule);
     }
     if (
+      module.analysisMenu === "NPC Archive" &&
+      moduleComponentName(module) === "story" &&
+      moduleHasContent(module)
+    ) {
+      const dialogueRule = rules.find(
+        (rule) => rule.id === "2.2/npc/dialogue" && ruleMatchesMenu(rule, candidates)
+      );
+      if (dialogueRule && !seen.has(dialogueRule.id)) {
+        seen.add(dialogueRule.id);
+        result.push(dialogueRule);
+      }
+    }
+    if (
       !result.length &&
       !(module.subsections || []).length &&
       moduleLooksLikeRelationships(module, module.analysisMenu)
