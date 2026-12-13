@@ -4390,6 +4390,16 @@
         return "additional";
       case "music":
         return "music";
+      case "related":
+      case "related entries":
+      case "related entry":
+      case "related quests":
+      case "related quest":
+      case "related npcs":
+      case "related characters":
+      case "related items":
+      case "related materials":
+        return "related";
       case "loot":
       case "dropped by":
       case "drop":
@@ -4469,6 +4479,9 @@
       }
       const nearest = above.length ? above[above.length - 1] : null;
       const nearestTitle = nearest ? nearest.innerText || nearest.textContent || "" : "";
+      if (!kind && table.querySelector("custom-entry")) {
+        kind = "related";
+      }
       if (!kind && nearest) {
         const sameLevel = localByLevel.get(levelOf(nearest)) || [];
         const english = englishByLevel.get(levelOf(nearest)) || [];
@@ -4486,6 +4499,7 @@
       const item = stats.get(kind) || {
         tables: 0,
         rows: 0,
+        linkedRows: 0,
         gifs: 0,
         images: 0,
         hasPost: false,
@@ -4496,6 +4510,7 @@
       const hasHeader =
         tableRows.length && rowLooksLikeHeader(tableRows[0]) ? 1 : 0;
       item.rows += Math.max(0, tableRows.length - hasHeader);
+      item.linkedRows += linkedRowCount(table);
       const images = [...table.querySelectorAll("img, custom-image")];
       item.images += images.length;
       item.gifs += images.filter(isGifElement).length;
@@ -4579,6 +4594,19 @@
         }
         if (stats.has("music")) {
           rows.push(decidedRow(module, "enemies.music", "enemy-music", "Music", 1));
+        }
+        const related = stats.get("related");
+        if (related) {
+          rows.push(
+            decidedRow(
+              module,
+              "resources.propertiesTable",
+              "enemy-related",
+              "Related Entries",
+              related.linkedRows || related.rows || 1,
+              "row"
+            )
+          );
         }
         const animations = stats.get("animations");
         if (animations && animations.gifs) {
