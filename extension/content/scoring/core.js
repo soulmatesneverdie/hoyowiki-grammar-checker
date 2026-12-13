@@ -217,6 +217,7 @@
     "Propiedades": "Properties",
     "Propriedades": "Properties",
     "Notícias": "Media",
+    "Utilité": "Usage",
     "Media": "Media",
     "Média": "Media",
     "Mídia": "Media",
@@ -674,6 +675,11 @@
     "更多資訊": "additional information",
     "ulteriori informazioni": "additional information",
     "autres informations": "additional information",
+    "autre source": "other ways",
+    "synthèse": "transmutation",
+    "packs": "bundle",
+    "matériaux liés": "related items",
+    "matériaux de synthèse": "related materials",
     "もっと知る": "additional information",
     "музыка": "music",
     "получаемые ресурсы": "loot",
@@ -5212,7 +5218,13 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
           decidedRow(module, "resources.crafting", "resource-crafting-module", "Forging", Math.max(1, allTables.length))
         ];
       }
-      return null;
+      if (
+        !/^(usage|utility|utilisation|utilité|other|other ways|autre|autres)$/i.test(
+          moduleTitle
+        )
+      ) {
+        return null;
+      }
     }
     if (filterIds.has("4226") && isPropertiesModule(module)) {
       const currencySections = headingSections(module, { includeTableHeadings: true }) || [];
