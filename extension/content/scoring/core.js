@@ -6946,10 +6946,10 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       }
 
       if (component.component_id === "artifact_list" && !Array.isArray(payload.list)) {
-        for (const [key, piece] of Object.entries(payload)) {
+        for (const [key, piece] of Object.entries(payload).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
           if (!piece || typeof piece !== "object") continue;
-          content.items.push({ key, value: JSON.stringify(piece) });
-          const text = listItemText(piece);
+          content.items.push({ key, value: listItemIdentity(piece) });
+          const text = listItemText(canonicalData(piece));
           if (!text) continue;
           textParts.push(text);
           content.blocks.push(text);
