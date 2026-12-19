@@ -5506,6 +5506,25 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
           ? [sheetFlatRow(module, "2.2/teyvats-resources/events", "resource-event-body", "Events", count)]
           : null;
       }
+      if (
+        filterIds.has("4117") &&
+        !filterIds.has("4217") &&
+        resourceSectionKind(moduleTitle) === "cooking"
+      ) {
+        const count = allTables.filter(
+          (table) => table.tagName === "TABLE" && !resourceTableIsHeadingOnly(table)
+        ).length;
+        if (count) {
+          const row = decidedRow(
+            module,
+            count > 3 ? "resources.craftingMany" : "resources.crafting",
+            "resource-cooking-module",
+            "Cooking",
+            count
+          );
+          return row ? [row] : null;
+        }
+      }
       return null;
     }
     const rows = [];
