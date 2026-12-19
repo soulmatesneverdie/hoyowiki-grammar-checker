@@ -7224,7 +7224,11 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
         : ((group && group.values) || []).map(String);
       for (const value of values) if (value) filters.push(`${key}=${value}`);
     }
-    return JSON.stringify([filters.sort(), String((page && page.icon_url) || "")]);
+    return JSON.stringify([
+      filters.sort(),
+      String((page && page.icon_url) || ""),
+      String((page && page.header_img_url) || "")
+    ]);
   }
 
   function payloadLength(component, payload) {
