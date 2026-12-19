@@ -103,13 +103,13 @@
   {
    "module": "Ulteriori informazioni",
    "included": true,
-   "name": "Additional Information",
-   "ruleId": "additional-information-added",
+   "name": "Media",
+   "ruleId": "media-module",
    "qty": 4,
-   "min": 120,
-   "max": 120,
-   "locMin": 80,
-   "locMax": 80
+   "min": 200,
+   "max": 200,
+   "locMin": 160,
+   "locMax": 160
   },
   {
    "module": "Armi e Manufatti consigliati",
@@ -202,12 +202,12 @@
  ],
  "totals": {
   "orig": {
-   "min": 2780,
-   "max": 2780
+   "min": 2860,
+   "max": 2860
   },
   "loc": {
-   "min": 2140,
-   "max": 2140
+   "min": 2220,
+   "max": 2220
   }
  }
 }

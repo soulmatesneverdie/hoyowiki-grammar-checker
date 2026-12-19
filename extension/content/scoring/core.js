@@ -2204,7 +2204,7 @@
     return Math.max(0, count(module.content) - count(base && base.content));
   }
 
-  function addedListEntryRow(module, base, menu) {
+  function addedListEntryRows(module, base, menu) {
     const current = module.content || emptyContent();
     const previous = (base && base.content) || emptyContent();
     const component = moduleComponentName(module);
@@ -2215,9 +2215,10 @@
       (translatedMenu === "Character Archive" || translatedMenu === "NPC Archive")
     ) {
       const added = Math.max(0, (current.items || []).length - (previous.items || []).length);
-      return added
+      const row = added
         ? sheetFlatRow(module, "2.2/npc/voice-over", "voice-over-added", "Voice-Over", added, "each")
         : null;
+      return row ? [row] : [];
     }
     if (
       (component === "textual_research" || title === "additional information") &&
@@ -2227,18 +2228,37 @@
         0,
         (current.additionalEntries || 0) - (previous.additionalEntries || 0)
       );
-      return added
-        ? sheetFlatRow(
-            module,
-            "2.2/npc/additional-information",
-            "additional-information-added",
-            "Additional Information",
-            added,
-            "module"
-          )
-        : null;
+      if (!added) return [];
+      const addedBirthday = Math.min(
+        added,
+        Math.max(0, (current.birthdayEntries || 0) - (previous.birthdayEntries || 0))
+      );
+      const rows = [];
+      if (addedBirthday) {
+        const media = mediaTotals(addedBirthday, 0);
+        rows.push({
+          rule: mediaModuleRule(),
+          key: `${module.key}|media-module`,
+          quantity: media.quantity,
+          reward: media.reward,
+          localization: media.localization
+        });
+      }
+      const addedOther = added - addedBirthday;
+      if (addedOther) {
+        const row = sheetFlatRow(
+          module,
+          "2.2/npc/additional-information",
+          "additional-information-added",
+          "Additional Information",
+          addedOther,
+          "module"
+        );
+        if (row) rows.push(row);
+      }
+      return rows;
     }
-    return null;
+    return [];
   }
 
   function scoreModuleEdit({ module, base, menu, modules, candidates, domainType }) {
@@ -2287,8 +2307,11 @@
         !moduleLoreKind({ module }, menu) &&
         contentHasData(current)
       ) {
-        row = addedListEntryRow(module, base, menu) || baseEditRow(module);
-        if (row) row = { ...row, key: `${keyPrefix}|${row.rule.id}` };
+        const addedRows = addedListEntryRows(module, base, menu);
+        const fallbackRows = addedRows.length ? addedRows : [baseEditRow(module)].filter(Boolean);
+        for (const fallbackRow of fallbackRows) {
+          rows.push({ ...fallbackRow, key: `${keyPrefix}|${fallbackRow.rule.id}` });
+        }
       }
       if (row) rows.push(row);
     }
@@ -2752,6 +2775,7 @@
       relationshipRows: 0,
       mentionRows: 0,
       additionalEntries: 0,
+      birthdayEntries: 0,
       mediaRich: 0,
       mediaLink: 0,
       rawLength: 0,
@@ -5367,6 +5391,7 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       linkedRows: value.linkedRows || 0,
       linkedTables: value.linkedTables || 0,
       additionalEntries: value.additionalEntries || undefined,
+      birthdayEntries: value.birthdayEntries || 0,
       mentionRows: value.mentionRows || 0,
       recommendations: value.recommendations || null,
       mediaRich: value.mediaRich || 0,
@@ -6973,6 +6998,13 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     return { name, markup };
   }
 
+  const BIRTHDAY_ENTRY_MARKER =
+    /birthday|생일|生日|誕生日|pesan ulang tahun|วันเกิด|casella di posta speciale|день рождения|geburtstag|anniversaire|cumpleaños|aniversário|sinh nhật|doğum günü/i;
+
+  function isBirthdayEntryTitle(title) {
+    return /\d{4}/.test(title) && BIRTHDAY_ENTRY_MARKER.test(title);
+  }
+
   function extractContent(module) {
     const content = emptyContent();
     if (!module) return content;
@@ -7076,9 +7108,11 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       if (Array.isArray(payload.list)) {
         if (component.component_id === "textual_research") {
           content.additionalEntries = payload.list.length;
+          content.birthdayEntries = 0;
           for (const item of payload.list) {
             const title = plainText(item.title || item.name || "");
             const desc = plainText(item.desc || item.text || item.content || "");
+            if (isBirthdayEntryTitle(title)) content.birthdayEntries += 1;
             content.items.push({ key: title, value: desc });
             if (title) textParts.push(title);
             if (desc) {
@@ -7289,6 +7323,7 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       videos: moduleContent.videoCount || (moduleContent.videos || []).length,
       mentionRows: moduleContent.mentionRows || 0,
       additionalEntries: moduleContent.additionalEntries || 0,
+      birthdayEntries: moduleContent.birthdayEntries || 0,
       recommendations: moduleContent.recommendations || null,
       skills: apiModule && (apiModule.components || []).some((item) => item.component_id === "talent")
         ? (moduleContent.items || []).length
