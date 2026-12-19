@@ -2375,7 +2375,20 @@
     if (firstFill && checklist && questLocalizationAmount > 0 && hasQuestDialogue) {
       const total = roundReward(questLocalizationAmount + questDialogueAmount);
       const label = `${checklist.sheet} — ${t("checklist.wholeArticle", "вся статья")}`;
-      for (const item of items) setItemRows(item, []);
+      for (const item of items) {
+        if (
+          questDialogueAmount === 0 &&
+          item.changed &&
+          !item.entry.unpaid &&
+          (isDialogueModule(item.module) ||
+            isDialogueComputed(item) ||
+            (checklist.kind === "anecdote" && isTravelersTalesAnthology(item.module)))
+        ) {
+          item.checklist = true;
+        } else {
+          setItemRows(item, []);
+        }
+      }
       const module = checklistModule(`checklist-${checklist.sheet}`, label, checklist.sheet);
       const item = { module, entry: { module }, delta: null, changed: true, checklist: true };
       setItemRows(item, [checklistRow(module.key, label, total)]);
