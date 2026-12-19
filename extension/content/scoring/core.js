@@ -311,6 +311,7 @@
     "ร้านค้า": "Shop",
     "Cửa Hàng": "Shop",
     "Tổng Quan": "Overview",
+    "Panduan Quest": "Walkthrough",
     "Negozio": "Shop",
     "商店": "Shop",
 
@@ -520,6 +521,7 @@
     "properti": "properties",
     "lokasi awal": "starting location",
     "objektif quest": "quest objectives",
+    "panduan quest": "walkthrough",
     "dijatuhkan oleh": "dropped by",
     "ascension senjata": "weapon ascension",
     "material terkait": "related materials",
