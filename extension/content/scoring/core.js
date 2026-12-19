@@ -2204,6 +2204,43 @@
     return Math.max(0, count(module.content) - count(base && base.content));
   }
 
+  function addedListEntryRow(module, base, menu) {
+    const current = module.content || emptyContent();
+    const previous = (base && base.content) || emptyContent();
+    const component = moduleComponentName(module);
+    const title = String(module.titleEn || module.title || "").trim().toLowerCase();
+    const translatedMenu = translateMenu(menu);
+    if (
+      (component === "voice" || title === "voice-over") &&
+      (translatedMenu === "Character Archive" || translatedMenu === "NPC Archive")
+    ) {
+      const added = Math.max(0, (current.items || []).length - (previous.items || []).length);
+      return added
+        ? sheetFlatRow(module, "2.2/npc/voice-over", "voice-over-added", "Voice-Over", added, "each")
+        : null;
+    }
+    if (
+      (component === "textual_research" || title === "additional information") &&
+      translatedMenu === "Character Archive"
+    ) {
+      const added = Math.max(
+        0,
+        (current.additionalEntries || 0) - (previous.additionalEntries || 0)
+      );
+      return added
+        ? sheetFlatRow(
+            module,
+            "2.2/npc/additional-information",
+            "additional-information-added",
+            "Additional Information",
+            added,
+            "module"
+          )
+        : null;
+    }
+    return null;
+  }
+
   function scoreModuleEdit({ module, base, menu, modules, candidates, domainType }) {
     const current = module.content || emptyContent();
     const moduleDelta = cachedDiffUnits(base.content, current, editorKind(module));
@@ -2250,8 +2287,8 @@
         !moduleLoreKind({ module }, menu) &&
         contentHasData(current)
       ) {
-        row = baseEditRow(module);
-        if (row) row = { ...row, key: `${keyPrefix}|base-edit` };
+        row = addedListEntryRow(module, base, menu) || baseEditRow(module);
+        if (row) row = { ...row, key: `${keyPrefix}|${row.rule.id}` };
       }
       if (row) rows.push(row);
     }
