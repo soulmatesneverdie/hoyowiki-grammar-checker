@@ -2354,6 +2354,35 @@
       return { modules: items, wholeArticle: true, warnings, ...articleTotals(items) };
     }
 
+    const questLocalizationAmount =
+      checklist && (checklist.kind === "quest" || checklist.kind === "anecdote")
+        ? roundReward(checklistTotal(checklist.rows, "localization"))
+        : 0;
+    const questDialogueAmount =
+      checklist && (checklist.kind === "quest" || checklist.kind === "anecdote")
+        ? roundReward(checklistTotal(checklist.rows, "dialogue"))
+        : 0;
+    const hasQuestDialogue =
+      questDialogueAmount === 0 ||
+      items.some(
+        (item) =>
+          item.changed &&
+          !item.entry.unpaid &&
+          (isDialogueModule(item.module) ||
+            isDialogueComputed(item) ||
+            (checklist.kind === "anecdote" && isTravelersTalesAnthology(item.module)))
+      );
+    if (firstFill && checklist && questLocalizationAmount > 0 && hasQuestDialogue) {
+      const total = roundReward(questLocalizationAmount + questDialogueAmount);
+      const label = `${checklist.sheet} — ${t("checklist.wholeArticle", "вся статья")}`;
+      for (const item of items) setItemRows(item, []);
+      const module = checklistModule(`checklist-${checklist.sheet}`, label, checklist.sheet);
+      const item = { module, entry: { module }, delta: null, changed: true, checklist: true };
+      setItemRows(item, [checklistRow(module.key, label, total)]);
+      items.push(item);
+      return { modules: items, wholeArticle: true, warnings, ...articleTotals(items) };
+    }
+
     const anecdote = Boolean(checklist && checklist.kind === "anecdote");
     const dialogueAmount =
       checklist && (checklist.kind === "quest" || anecdote)
