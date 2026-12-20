@@ -106,7 +106,7 @@ test("ko media section counts one rich entry and one banner link entry", () => {
     `<p><span style="color: rgba(255,224,75,1)">2026/11/07</span></p>` +
     `<p>본문 텍스트입니다. 미디어 소개글의 본문으로 충분히 긴 텍스트입니다.</p>` +
     `<custom-post posts="123"></custom-post><p></p>` +
-    `<h3>배너 전용</h3><custom-post posts="456"></custom-post><p></p>`;
+    `<h3>배너 전용</h3><custom-post posts="111,222"></custom-post><p></p>`;
   const newPage = page("13836", "다니카", "캐릭터 도감", [
     { id: "35", name: "배경", html }
   ]);
@@ -116,11 +116,11 @@ test("ko media section counts one rich entry and one banner link entry", () => {
   const { snapshot, view } = score("13836", "ko-kr", newPage, english);
   const row = snapshot.rows.find((item) => item.ruleId === "media-module");
   assert.ok(row, `media row expected: ${JSON.stringify(snapshot.rows)}`);
-  assert.equal(row.qty, 2);
-  assert.equal(row.min, 70);
-  assert.equal(row.max, 70);
-  assert.equal(row.locMin, 50);
-  assert.equal(row.locMax, 50);
+  assert.equal(row.qty, 3);
+  assert.equal(row.min, 90);
+  assert.equal(row.max, 90);
+  assert.equal(row.locMin, 60);
+  assert.equal(row.locMax, 60);
   assert.equal(row.name, "Media");
   assert.equal((view.sectionFlags || []).length, 0);
 });

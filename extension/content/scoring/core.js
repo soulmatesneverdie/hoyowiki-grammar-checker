@@ -1454,7 +1454,7 @@
       if (media) {
         for (const entry of media.entries) {
           if (entry.image && entry.date && (entry.textLength > 0 || entry.link)) mediaRich += 1;
-          else if (entry.link) mediaLink += 1;
+          else if (entry.link) mediaLink += Math.max(1, entry.posts || 0);
         }
       }
       if (unknown && unknown.content) flagUnrecognizedSection(CHARACTER_LORE_FAMILY, unknown.title, moduleTitle);
@@ -1494,7 +1494,7 @@
               quest.pendingImage = false;
             }
           } else if (media) {
-            media.entries.push({ image: false, date: false, textLength: 0, link: false });
+            media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
           }
           continue;
         }
@@ -1515,13 +1515,20 @@
             else quest.pendingImage = true;
           }
           if (media) {
-            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
+            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
             media.entries[media.entries.length - 1].image = true;
           }
         }
         if (node.tagName === "CUSTOM-POST" && media) {
-          if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
-          media.entries[media.entries.length - 1].link = true;
+          if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
+          const entry = media.entries[media.entries.length - 1];
+          entry.link = true;
+          entry.posts += Math.max(
+            1,
+            String(node.getAttribute("posts") || "")
+              .split(",")
+              .filter((id) => id.trim()).length
+          );
         }
         if (node.tagName === "P" && clean(node) && !node.querySelector(ENTRY_SELECTOR)) {
           const text = clean(node);
@@ -1529,7 +1536,7 @@
             quest.entries[quest.entries.length - 1].textLength += text.length;
           }
           if (media) {
-            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
+            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
             const entry = media.entries[media.entries.length - 1];
             if (MEDIA_DATE.test(text) || LORE_MEDIA_DATE.test(text)) entry.date = true;
             const withoutDate = text.replace(MEDIA_DATE, "").replace(LORE_MEDIA_DATE, "").replace(/\s+/g, " ").trim();
@@ -1548,7 +1555,7 @@
       const parent = node.parentElement;
       if (!parent || parent.closest(HEADINGS)) continue;
       if (media) {
-        if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
+        if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
         const entry = media.entries[media.entries.length - 1];
         if (MEDIA_DATE.test(node.nodeValue) || LORE_MEDIA_DATE.test(node.nodeValue)) entry.date = true;
       }
