@@ -7261,11 +7261,13 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
 
       if (Array.isArray(payload.list)) {
         if (component.component_id === "textual_research") {
-          content.additionalEntries = payload.list.length;
+          content.additionalEntries = 0;
           content.birthdayEntries = 0;
           for (const item of payload.list) {
             const title = plainText(item.title || item.name || "");
             const desc = plainText(item.desc || item.text || item.content || "");
+            if (!title && !desc && !item.img) continue;
+            content.additionalEntries += 1;
             if (isBirthdayEntryTitle(title)) content.birthdayEntries += 1;
             content.items.push({ key: title, value: desc });
             if (title) textParts.push(title);
@@ -7295,6 +7297,26 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     content.videoCount = content.videos.length;
     content.text = textParts.join(" ").replace(/\s+/g, " ").trim();
     content.textLen = content.text.length;
+    content.rawLength =
+      content.text.length +
+      content.items.reduce(
+        (sum, item) =>
+          sum +
+          String(item.key || "").length +
+          String(item.value || "").length +
+          String(item.img || "").length +
+          String(item.desc || "").length,
+        0
+      ) +
+      content.blocks.reduce((sum, block) => sum + String(block || "").length, 0) +
+      content.headings.reduce((sum, heading) => sum + String(heading || "").length, 0) +
+      content.entries.reduce(
+        (sum, entry) =>
+          sum + String((entry && entry.name) || "").length + String((entry && entry.epid) || "").length,
+        0
+      ) +
+      content.images.reduce((sum, image) => sum + String(image || "").length, 0) +
+      content.videos.reduce((sum, video) => sum + String(video || "").length, 0);
     return content;
   }
 
