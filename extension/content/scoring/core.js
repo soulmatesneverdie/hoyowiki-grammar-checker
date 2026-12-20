@@ -321,6 +321,7 @@
     "考據": "Lore",
     "背景知識": "Lore",
     "스토리 및 행적": "Lore",
+    "배경": "Lore",
     "เรื่องราว": "Lore",
     "Eventos": "Event",
     "Eventi": "Event",
