@@ -45,14 +45,14 @@
     "Группа": "Affiliations",
     "Объяснение терминов": "Definitions",
     "Воздушный планер": "Wind Gliders",
-    "Костюм": "Costumes",
-    "Именные карты": "Namecards",
+    "Костюм": "Outfit",
+    "Именные карты": "Namecard",
     "Именная карта": "Namecards",
     "Секреты актёрского мастерства": "Thespian Tricks",
     "Тема партитуры": "Score Theme",
-    "Гардероб": "Wardrobe",
+    "Гардероб": "Character Outfits",
     "Рамка аватара": "Avatar Frames",
-    "Сияющий фантазм": "Radiant Phantasms",
+    "Сияющий фантазм": "Radiant Phantasm",
     "Облик создания вечного льда": "Prime Ice Construct Appearance",
     "Враги и монстры": "Enemies and Monsters",
     "Дикая природа": "Wildlife",
@@ -2637,12 +2637,51 @@
   }
 
   function candidatesFor(menu) {
-    const menus = (scoringEnv().rules && scoringEnv().rules.menus) || {};
-    const list = menus[translateMenu(menu)] || [];
-    return list.map(([category, subcategory]) => ({
-      category: normalise(category),
-      subcategory: normalise(subcategory)
-    }));
+    const rules = scoringEnv().rules || {};
+    const menus = rules.menus || {};
+    const translated = translateMenu(menu);
+    const exact = menus[translated];
+    if (exact && exact.length) {
+      return exact.map(([category, subcategory]) => ({
+        category: normalise(category),
+        subcategory: normalise(subcategory)
+      }));
+    }
+    if (isDressingMenu(translated || menu)) {
+      const candidates = [];
+      const seen = new Set();
+      for (const list of Object.values(menus)) {
+        for (const pair of list || []) {
+          if (!pair || normalise(pair[0]) !== "dressing") continue;
+          const candidate = {
+            category: normalise(pair[0]),
+            subcategory: normalise(pair[1])
+          };
+          const key = `${candidate.category}\0${candidate.subcategory}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          candidates.push(candidate);
+        }
+      }
+      return candidates;
+    }
+    const target = normalise(translated || menu);
+    const candidates = [];
+    const seen = new Set();
+    for (const rule of rules.content || []) {
+      for (const subcategory of rule.subcategories || []) {
+        if (normalise(subcategory) !== target) continue;
+        const candidate = {
+          category: normalise((rule.categories || [])[0]),
+          subcategory: normalise(subcategory)
+        };
+        const key = `${candidate.category}\0${candidate.subcategory}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        candidates.push(candidate);
+      }
+    }
+    return candidates;
   }
 
   function ruleMatchesMenu(rule, candidates) {
