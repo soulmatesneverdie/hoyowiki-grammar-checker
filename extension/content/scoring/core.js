@@ -426,7 +426,9 @@
       "молитва",
       "молитвы",
       "молитва события",
-      "молитвы события"
+      "молитвы события",
+      "gachap n promocional",
+      "gachapon promocional"
     ]],
     ["ascend", ["ascension"]],
     ["description", ["story", "character stories", "story (pushed)", "character stories (pushed)"]],
@@ -1380,10 +1382,15 @@
   const CHARACTER_LORE_FAMILY = "Character Archive lore";
 
   const RELATIONSHIPS_HEADING =
-    /^(взаимоотношения с персонажами|character relationships|relationships|relazioni del personaggio|relaciones entre personajes)$/i;
+    /^(взаимоотношения с персонажами|character relationships|relationships|relazioni del personaggio|relaciones entre personajes|인물 관계|ความสัมพันธ์ของตัวละคร|แนะนำตัวละคร|giới thiệu nhân vật|mối quan hệ nhân vật|hubungan karakter|pengenalan karakter)$/i;
 
   const QUEST_SECTION_HEADING =
-    /^(Задания Архонтов|Задания легенд|События|Истории путешествий|Archon Quests|Story Quests|World Quests|Events|Travelers'? Tales|Missioni dell['’]Archon|Missioni storia|Eventi)$/i;
+    /^(Задания Архонтов|Задания легенд|События|Истории путешествий|Archon Quests|Story Quests|World Quests|Events|Travelers'? Tales|Missioni dell['’]Archon|Missioni storia|Eventi|nhiệm vụ truyền thuyết|nhiệm vụ ma thần|nhiệm vụ thế giới|sự kiện|quest story|event|관련 임무|관련 이벤트)$/i;
+
+  const LORE_MEDIA_HEADING =
+    /^(캐릭터 소개|캐릭터 스킬 쇼케이스|hoyolab)$/i;
+
+  const LORE_MEDIA_DATE = /\b\d{4}[./-]\d{1,2}[./-]\d{1,2}\b/;
 
   function isGoldColour(colour) {
     const match = String(colour || "").match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
@@ -1416,14 +1423,22 @@
 
     let relationships = 0;
     let questDescriptions = 0;
+    let questIncomplete = 0;
+    let mediaRich = 0;
+    let mediaLink = 0;
     let kind = "relationships";
     let unknown = null;
     let quest = null;
+    let media = null;
     let inGold = false;
     const finishSection = () => {
       if (quest) {
         if (quest.entries.length) {
-          questDescriptions += quest.entries.filter((entry) => entry.card).length;
+          for (const entry of quest.entries) {
+            if (!entry.card) continue;
+            if (entry.image && entry.textLength > 0) questDescriptions += 1;
+            else questIncomplete += 1;
+          }
         } else {
           let blocks = 0;
           let titlesWithCards = 0;
@@ -1435,8 +1450,15 @@
           questDescriptions += blocks || titlesWithCards;
         }
       }
+      if (media) {
+        for (const entry of media.entries) {
+          if (entry.image && entry.date && (entry.textLength > 0 || entry.link)) mediaRich += 1;
+          else if (entry.link) mediaLink += 1;
+        }
+      }
       if (unknown && unknown.content) flagUnrecognizedSection(CHARACTER_LORE_FAMILY, unknown.title, moduleTitle);
       quest = null;
+      media = null;
       unknown = null;
     };
 
@@ -1455,13 +1477,23 @@
             else if (chosen) kind = chosen;
             else if (RELATIONSHIPS_HEADING.test(title)) kind = "relationships";
             else if (QUEST_SECTION_HEADING.test(title)) kind = "quests";
+            else if (LORE_MEDIA_HEADING.test(title)) kind = "media";
             else {
               kind = "";
               unknown = { title, content: false };
             }
-            if (kind === "quests") quest = { entries: [], items: [] };
+            if (kind === "quests") quest = { entries: [], items: [], pendingImage: false };
+            if (kind === "media") media = { entries: [] };
           } else if (quest) {
-            quest.entries.push({ card: false });
+            const last = quest.entries[quest.entries.length - 1];
+            if (last && !last.card && last.level < levelOf(node)) {
+              last.level = levelOf(node);
+            } else {
+              quest.entries.push({ card: false, image: quest.pendingImage, textLength: 0, level: levelOf(node) });
+              quest.pendingImage = false;
+            }
+          } else if (media) {
+            media.entries.push({ image: false, date: false, textLength: 0, link: false });
           }
           continue;
         }
@@ -1470,6 +1502,38 @@
           if (quest.entries.length) quest.entries[quest.entries.length - 1].card = true;
           else if (quest.items[quest.items.length - 1] !== "C") quest.items.push("C");
           continue;
+        }
+        if (
+          node.matches("img, custom-image, picture") &&
+          !node.closest(ENTRY_SELECTOR) &&
+          !node.closest("custom-post")
+        ) {
+          if (quest) {
+            const entry = quest.entries[quest.entries.length - 1];
+            if (entry && !entry.card) entry.image = true;
+            else quest.pendingImage = true;
+          }
+          if (media) {
+            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
+            media.entries[media.entries.length - 1].image = true;
+          }
+        }
+        if (node.tagName === "CUSTOM-POST" && media) {
+          if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
+          media.entries[media.entries.length - 1].link = true;
+        }
+        if (node.tagName === "P" && clean(node) && !node.querySelector(ENTRY_SELECTOR)) {
+          const text = clean(node);
+          if (quest && quest.entries.length && !allBold(node)) {
+            quest.entries[quest.entries.length - 1].textLength += text.length;
+          }
+          if (media) {
+            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
+            const entry = media.entries[media.entries.length - 1];
+            if (MEDIA_DATE.test(text) || LORE_MEDIA_DATE.test(text)) entry.date = true;
+            const withoutDate = text.replace(MEDIA_DATE, "").replace(LORE_MEDIA_DATE, "").replace(/\s+/g, " ").trim();
+            if (withoutDate) entry.textLength += withoutDate.length;
+          }
         }
         if (quest && !quest.entries.length && node.tagName === "P" && !node.closest("table, tr, td")) {
           if (clean(node) && !node.querySelector(ENTRY_SELECTOR)) {
@@ -1482,13 +1546,19 @@
       if (!node.nodeValue.trim()) continue;
       const parent = node.parentElement;
       if (!parent || parent.closest(HEADINGS)) continue;
+      if (media) {
+        if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
+        const entry = media.entries[media.entries.length - 1];
+        if (MEDIA_LINK.test(node.nodeValue)) entry.link = true;
+        if (MEDIA_DATE.test(node.nodeValue) || LORE_MEDIA_DATE.test(node.nodeValue)) entry.date = true;
+      }
       const gold = isGoldBold(parent);
       if (gold && unknown) unknown.content = true;
       if (gold && !inGold && kind === "relationships") relationships += 1;
       inGold = gold;
     }
     finishSection();
-    return { relationships, questDescriptions };
+    return { relationships, questDescriptions, questIncomplete, mediaRich, mediaLink };
   }
 
   const ENTRY_SELECTOR = "custom-entry, .custom-entry-wrapper";
@@ -3885,6 +3955,7 @@
     "media.link": { reward: 20, localization: 10 },
 
     "characterArchive.voiceOver": { reward: 100, localization: 100 },
+    "characterArchive.questDescriptionIncomplete": { reward: 20, localization: 10 },
     "quests.timeline": { reward: 100, localization: 100 },
     "quests.additionalInformation": { reward: 20, localization: 20 },
     "quests.relatedQuests": { reward: 20, localization: 10 },
@@ -4120,6 +4191,24 @@
       lore.questDescriptions
     );
     if (questDescription) rows.push(questDescription);
+    const questIncomplete = decidedRow(
+      module,
+      "characterArchive.questDescriptionIncomplete",
+      "char-quest-description-incomplete",
+      "Quest Description",
+      lore.questIncomplete
+    );
+    if (questIncomplete) rows.push(questIncomplete);
+    if (lore.mediaRich || lore.mediaLink) {
+      const totals = mediaTotals(lore.mediaRich, lore.mediaLink);
+      rows.push({
+        rule: mediaModuleRule(),
+        key: `${module.key}|media-module`,
+        quantity: totals.quantity,
+        reward: totals.reward,
+        localization: totals.localization
+      });
+    }
     return rows;
   }
 
