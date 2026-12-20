@@ -1550,7 +1550,6 @@
       if (media) {
         if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false });
         const entry = media.entries[media.entries.length - 1];
-        if (MEDIA_LINK.test(node.nodeValue)) entry.link = true;
         if (MEDIA_DATE.test(node.nodeValue) || LORE_MEDIA_DATE.test(node.nodeValue)) entry.date = true;
       }
       const gold = isGoldBold(parent);

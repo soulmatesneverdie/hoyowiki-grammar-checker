@@ -101,6 +101,7 @@ test("vi quest entries split full and incomplete formats", () => {
 test("ko media section counts one rich entry and one banner link entry", () => {
   const html =
     `<table><tbody><tr><td><h1 style="text-align: center"><strong><span style="color: rgb(255, 255, 255)">캐릭터 소개</span></strong></h1></td></tr></tbody></table>` +
+    `<h3>소개 문단</h3><p>URL: https://www.hoyolab.com/article/14263691</p>` +
     `<h3><custom-image url="https://example.com/a.png"></custom-image><strong><span style="color: rgba(255,255,255,1)">소개 글</span></strong></h3>` +
     `<p><span style="color: rgba(255,224,75,1)">2026/11/07</span></p>` +
     `<p>본문 텍스트입니다. 미디어 소개글의 본문으로 충분히 긴 텍스트입니다.</p>` +
