@@ -168,11 +168,14 @@ try {
     return chrome.tabs.sendMessage(tab.id, { type: "GET_EXTRACTION" });
   });
   for (const skipped of [
-    "Заголовок с ашибкой",
     "Надстрочный с ашибкой"
   ]) {
     assert(!ruExtraction.text.includes(skipped), `Извлечение не пропустило: ${skipped}`);
   }
+  assert(
+    ruExtraction.text.includes("Заголовок с ашибкой"),
+    "Заголовок должен попадать в извлечение как проверяемый только по орфографии"
+  );
   assert(
     ruExtraction.text.includes("Тот Аль-Ахмар с ашибкой"),
     "Руби-конструкция должна читаться как «основа + пробел + чтение»"
@@ -196,8 +199,8 @@ try {
     `Повторные «ашибкой» должны схлопываться в одну карточку: ${JSON.stringify(typoCards)}`
   );
   assert(
-    /[×x]3/.test(typoCards[0].message),
-    `Карточка должна показывать три вхождения (руби, et-mce и обычный текст): ${typoCards[0].message}`
+    /[×x]4/.test(typoCards[0].message),
+    `Карточка должна показывать четыре вхождения (заголовок, руби, et-mce и обычный текст): ${typoCards[0].message}`
   );
   assert(
     typoCards[0].context.includes("Аль-Ахмар"),

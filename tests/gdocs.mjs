@@ -109,8 +109,8 @@ const typoCards = result.cards.filter(
   (card) => card.rule === "HUNSPELL" && card.message.includes("ашибкой")
 );
 assert(
-  typoCards.length === 1 && /[×x]2/.test(typoCards[0].message),
-  "Не найдены/лишние опечатки в Google Docs (ожидалась одна карточка ×2)"
+  typoCards.length === 1 && /[×x]3/.test(typoCards[0].message),
+  "Не найдены/лишние опечатки в Google Docs (ожидалась одна карточка ×3)"
 );
 assert(
   result.cards.some((card) => card.rule === "HUNSPELL" && card.message.includes("примогемы")),

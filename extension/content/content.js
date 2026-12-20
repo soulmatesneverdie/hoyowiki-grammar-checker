@@ -153,7 +153,7 @@
     "SCRIPT", "STYLE", "NOSCRIPT", "SVG", "CANVAS", "IMG", "VIDEO", "AUDIO",
     "IFRAME", "OBJECT", "EMBED", "BUTTON", "INPUT", "SELECT", "TEXTAREA",
     "OPTION", "CODE", "PRE", "KBD", "SAMP",
-    "H1", "H2", "H3", "H4", "H5", "H6", "SUP", "SUB", "RP"
+    "SUP", "SUB", "RP"
   ]);
 
   const ANNOTATION_SELECTOR = [
@@ -796,17 +796,17 @@
     const ignoredRanges = [];
     const skipTags = new Set([
       "SCRIPT", "STYLE", "NOSCRIPT", "HEAD", "TITLE", "META", "LINK",
-      "H1", "H2", "H3", "H4", "H5", "H6", "SUP", "SUB", "RP"
+      "SUP", "SUB", "RP"
     ]);
     let raw = "";
-    const walk = (node, ignored, grammarOnly = false) => {
+    const walk = (node, ignored, grammarOnly = false, spellingOnly = false) => {
       if (node.nodeType === Node.TEXT_NODE) {
         const value = node.nodeValue;
         if (value && value.trim()) {
           const start = raw.length;
           raw += value;
-          if (ignored) {
-            ignoredRanges.push({ start, end: raw.length, grammarOnly });
+          if (ignored || spellingOnly) {
+            ignoredRanges.push({ start, end: raw.length, grammarOnly, spellingOnly });
           }
         }
         return;
@@ -832,10 +832,11 @@
       if (mce) raw += " ";
       const nextGrammarOnly =
         grammarOnly || element.tagName === "RT" || mce;
+      const nextSpellingOnly = spellingOnly || isHeadingElement(element);
       const block = BLOCK_TAGS.has(element.tagName) && !mce;
       if (block) raw += "\n";
       for (const child of element.childNodes) {
-        walk(child, annotation, nextGrammarOnly);
+        walk(child, annotation, nextGrammarOnly, nextSpellingOnly);
       }
       if (block) raw += "\n";
       if (mce) raw += " ";
@@ -1000,7 +1001,7 @@
       length += text.length;
     };
 
-    const appendTextNode = (node, ignored, grammarOnly = false) => {
+    const appendTextNode = (node, ignored, grammarOnly = false, spellingOnly = false) => {
       const value = node.nodeValue;
       if (!value || !value.trim()) return;
       const previousPart = rawParts.length ? rawParts[rawParts.length - 1] : "";
@@ -1028,17 +1029,22 @@
       const start = length;
       appendRaw(value);
       segments.push({ node, start, end: length });
-      if (ignored) {
-        ignoredRanges.push({ start, end: length, grammarOnly: Boolean(grammarOnly) });
+      if (ignored || spellingOnly) {
+        ignoredRanges.push({
+          start,
+          end: length,
+          grammarOnly: Boolean(grammarOnly),
+          spellingOnly: Boolean(spellingOnly)
+        });
       }
       lastTextNode = node;
     };
 
-    const walk = (node, ignored = false, grammarOnly = false) => {
+    const walk = (node, ignored = false, grammarOnly = false, spellingOnly = false) => {
       if (!node) return;
       if (node.nodeType === Node.TEXT_NODE) {
         if (node.parentElement && shouldSkipElement(node.parentElement, state.settings.includeTables)) return;
-        appendTextNode(node, ignored, grammarOnly);
+        appendTextNode(node, ignored, grammarOnly, spellingOnly);
         return;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -1055,6 +1061,7 @@
       );
       const nextGrammarOnly =
         grammarOnly || element.tagName === "RT" || mce;
+      const nextSpellingOnly = spellingOnly || isHeadingElement(element);
       const inlineBoundary =
         element.tagName === "RUBY" ||
         mce ||
@@ -1064,7 +1071,7 @@
       const block = BLOCK_TAGS.has(element.tagName) && !inlineBoundary;
       if (block) appendRaw("\n");
       for (const child of element.childNodes) {
-        walk(child, annotation, nextGrammarOnly);
+        walk(child, annotation, nextGrammarOnly, nextSpellingOnly);
       }
       if (block) appendRaw("\n");
       if (inlineBoundary) lastTextNode = null;
@@ -1080,7 +1087,7 @@
       if (!titleText || collected.includes(titleText)) continue;
       if (!isVisible(title)) continue;
       appendRaw("\n");
-      walk(title);
+      walk(title, false, false, true);
       appendRaw("\n");
       collected += ` ${titleText}`;
     }
@@ -1552,8 +1559,46 @@
     );
   }
 
+  function isTableHeaderCell(element) {
+    if (!element || element.tagName !== "TD" || !element.closest) return false;
+    const table = element.closest("table");
+    const row = element.closest("tr");
+    if (!table || !row) return false;
+    let firstRow = null;
+    try {
+      firstRow = table.querySelector(
+        ":scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr, :scope > tr"
+      );
+    } catch (_) {
+      return false;
+    }
+    if (!firstRow || row !== firstRow) return false;
+    const cells = [...row.children].filter(
+      (cell) => cell.tagName === "TD" || cell.tagName === "TH"
+    );
+    if (!cells.length || !cells.includes(element)) return false;
+    return cells.every((cell) => {
+      const text = (cell.textContent || "").replace(/\s+/g, " ").trim();
+      if (!text || text.length > 60 || /[.!?…]/.test(text)) return false;
+      if (cell.tagName === "TH") return true;
+      if (cell.querySelector("strong, b")) return true;
+      return [cell, ...cell.querySelectorAll("*")].some(
+        (node) =>
+          /text-align\s*:\s*center/i.test(node.getAttribute("style") || "") ||
+          (node.style && node.style.textAlign === "center")
+      );
+    });
+  }
+
   function isHeadingElement(element) {
     if (!element || !element.closest) return false;
+    if (
+      /^H[1-6]$/.test(element.tagName || "") ||
+      element.tagName === "TH" ||
+      isTableHeaderCell(element)
+    ) {
+      return true;
+    }
     return Boolean(
       element.closest(
         "h1, h2, h3, h4, h5, h6, summary, label, button, " +
@@ -1845,13 +1890,14 @@
     );
     const rawStart = map[startIndex];
     const rawEnd = map[endIndex] + 1;
+    const spellingIssue = issue.type === "spelling" || issue.source === "spelling";
     return extraction.ignoredRanges.some(
       (range) =>
         rawStart < range.end &&
         rawEnd > range.start &&
         !(
-          range.grammarOnly &&
-          (issue.type === "spelling" || issue.source === "spelling")
+          (range.grammarOnly && spellingIssue) ||
+          (range.spellingOnly && spellingIssue)
         )
     );
   }
