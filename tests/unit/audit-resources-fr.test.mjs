@@ -33,6 +33,8 @@ const USAGE_HTML =
   "<h3>Élévation de personnage</h3>" + table("Élévation.") +
   "<h3>Synthèse</h3>" + table("Transmutation.");
 const OTHER_HTML = "<h3>Matériaux liés</h3>" + table("Matériaux.");
+const BUTIN_HTML = "<h3>Butin de</h3>" + table("Butin.");
+const TALENT_HTML = "<h3>Élévation d'aptitudes</h3>" + table("Élévation d'aptitudes.");
 
 const DEFAULT_SCORES = [
   { type: "FirstTimeEditing", score: "0", min_score: "20", max_score: "500" },
@@ -42,13 +44,13 @@ const DEFAULT_SCORES = [
   { type: "AddNewContent", score: "0", min_score: "10", max_score: "500" }
 ];
 
-test("fr-fr resource sections Synthèse, Autre source and Matériaux liés are scored", () => {
+function frResourceAudit({ sourceHtml, usageHtml, otherHtml }) {
   const { core } = coreWindow("fr-fr");
   const rules = rulesFor(core, {});
   const newPage = resourcePage([
-    customizeModule("41", "Source", SOURCE_HTML),
-    customizeModule("10145", "Utilité", USAGE_HTML),
-    customizeModule("10146", "Autres", OTHER_HTML)
+    customizeModule("41", "Source", sourceHtml),
+    customizeModule("10145", "Utilité", usageHtml),
+    customizeModule("10146", "Autres", otherHtml)
   ]);
   const oldPage = resourcePage([
     customizeModule("41", "", ""),
@@ -81,7 +83,7 @@ test("fr-fr resource sections Synthèse, Autre source and Matériaux liés are s
     ascendReuse: {},
     sectionChoices: Object.create(null)
   };
-  const view = core.auditView({
+  return core.auditView({
     env,
     data: {
       auditId: "test-fr-resources",
@@ -101,10 +103,30 @@ test("fr-fr resource sections Synthèse, Autre source and Matériaux liés are s
     checklist: core.checklistScope(rules.checklist[ENTRY_ID] || null),
     compare: "diff"
   });
+}
+
+test("fr-fr resource sections Synthèse, Autre source and Matériaux liés are scored", () => {
+  const view = frResourceAudit({
+    sourceHtml: SOURCE_HTML,
+    usageHtml: USAGE_HTML,
+    otherHtml: OTHER_HTML
+  });
   const byId = new Map(view.rows.map((row) => [String(row.id), row]));
   // Location 20 + Transmutation 20 (Autre source without cells yields no row)
   assert.equal(byId.get("41")?.suggested, 40);
   assert.equal(byId.get("10145")?.suggested, 40);
   assert.equal(byId.get("10146")?.suggested, 20);
+  assert.equal((view.sectionFlags || []).length, 0);
+});
+
+test("fr-fr resource sections Butin de and Élévation d'aptitudes are scored", () => {
+  const view = frResourceAudit({
+    sourceHtml: BUTIN_HTML,
+    usageHtml: TALENT_HTML,
+    otherHtml: ""
+  });
+  const byId = new Map(view.rows.map((row) => [String(row.id), row]));
+  assert.equal(byId.get("41")?.suggested, 20);
+  assert.equal(byId.get("10145")?.suggested, 20);
   assert.equal((view.sectionFlags || []).length, 0);
 });
