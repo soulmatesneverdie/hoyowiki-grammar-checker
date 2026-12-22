@@ -1726,6 +1726,22 @@
       if (!match || !Number.isFinite(match.offset) || !Number.isFinite(match.length)) continue;
       if (match.length <= 0) continue;
       if (intersectsSlashForm(slashRanges, match.offset, match.offset + match.length)) continue;
+      const matchedText = text.slice(match.offset, match.offset + match.length);
+      const trimmedText = matchedText.trim();
+      if (trimmedText) {
+        if (!/\s/.test(trimmedText)) {
+          const word = normaliseWord(trimmedText);
+          if (
+            word &&
+            (state.userWords.has(word) ||
+              (state.glossary && state.glossary.skipWords && state.glossary.skipWords.has(word)))
+          ) {
+            continue;
+          }
+        } else if (state.userPhrases.has(normalisePhrase(trimmedText))) {
+          continue;
+        }
+      }
       const issueType = (match.rule && match.rule.issueType) || "grammar";
       const ruleId = (match.rule && match.rule.id) || "";
 
@@ -1736,7 +1752,7 @@
           ruleId,
           match.message,
           match.shortMessage,
-          text.slice(match.offset, match.offset + match.length),
+          matchedText,
           match.replacements
         )
       ) {
@@ -1744,7 +1760,6 @@
       }
 
       if (/^PREP_/i.test(ruleId)) {
-        const matchedText = text.slice(match.offset, match.offset + match.length);
         const words = matchedText.split(/\s+/).filter(Boolean);
         const hasProperName =
           words.some((word, index) => index > 0 && /^[А-ЯЁA-Z]/.test(word)) ||
@@ -2777,7 +2792,10 @@
           .join("");
 
         let addButton = "";
-        if ((issue.source === "spelling" || issue.source === "term") && state.extraction) {
+        if (
+          (issue.source === "spelling" || issue.source === "term" || issue.source === "grammar") &&
+          state.extraction
+        ) {
           const word = state.extraction.text
             .slice(issue.offset, issue.offset + issue.length)
             .trim();

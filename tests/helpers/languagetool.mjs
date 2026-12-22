@@ -52,6 +52,14 @@ const RULES = [
     replacements: []
   },
   {
+    pattern: /(?<![\p{L}])(даршан|заршан)(?![\p{L}])/gu,
+    rule: { id: "CAPITALIZATION_TERM", description: "Имя пишется с большой буквы", issueType: "grammar" },
+    message: (fragment) =>
+      `Имя пишется с большой буквы: «${fragment.charAt(0).toUpperCase()}${fragment.slice(1)}»`,
+    shortMessage: "Заглавная буква",
+    replacements: (fragment) => [`${fragment.charAt(0).toUpperCase()}${fragment.slice(1)}`]
+  },
+  {
     pattern: /\.\.\./g,
     rule: { id: "PUNCTUATION_DOTS", description: "Три точки", issueType: "typographical" },
     message: "Замените три точки одним знаком.",
@@ -71,7 +79,10 @@ function matchesIn(text) {
         shortMessage: item.shortMessage,
         offset,
         length,
-        replacements: item.replacements.map((value) => ({ value })),
+        replacements: (typeof item.replacements === "function"
+          ? item.replacements(found[0])
+          : item.replacements
+        ).map((value) => ({ value })),
         context: { text, offset, length },
         sentence: text,
         rule: { ...item.rule, category: { id: item.rule.issueType.toUpperCase(), name: item.rule.issueType } }
