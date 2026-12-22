@@ -1721,6 +1721,14 @@
       return false;
     };
 
+    const inGlossaryWords = (word) => {
+      if (!state.glossary) return false;
+      const ruBucket = state.glossary.ruIndex.get(word) || [];
+      if (ruBucket.some((entry) => entry.words.length === 1)) return true;
+      const enBucket = state.glossary.enIndex.get(word) || [];
+      return enBucket.some((entry) => entry.words.length === 1);
+    };
+
     for (let index = 0; index < matches.length; index += 1) {
       const match = matches[index];
       if (!match || !Number.isFinite(match.offset) || !Number.isFinite(match.length)) continue;
@@ -1731,11 +1739,7 @@
       if (trimmedText) {
         if (!/\s/.test(trimmedText)) {
           const word = normaliseWord(trimmedText);
-          if (
-            word &&
-            (state.userWords.has(word) ||
-              (state.glossary && state.glossary.skipWords && state.glossary.skipWords.has(word)))
-          ) {
+          if (word && (state.userWords.has(word) || inGlossaryWords(word))) {
             continue;
           }
         } else if (state.userPhrases.has(normalisePhrase(trimmedText))) {
