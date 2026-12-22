@@ -37,6 +37,14 @@ const RULES = [
     replacements: [" — "]
   },
   {
+    pattern: /(?<=\/)[\p{L}]+/gu,
+    rule: { id: "CAPITALIZATION_AFTER_SLASH", description: "Имя с большой буквы после /", issueType: "grammar" },
+    message: (fragment) =>
+      `Имя пишется с большой буквы: «${fragment.charAt(0).toUpperCase()}${fragment.slice(1)}»`,
+    shortMessage: "Заглавная буква",
+    replacements: []
+  },
+  {
     pattern: /\.\.\./g,
     rule: { id: "PUNCTUATION_DOTS", description: "Три точки", issueType: "typographical" },
     message: "Замените три точки одним знаком.",
@@ -52,7 +60,7 @@ function matchesIn(text) {
       const offset = found.index + (item.offset || 0);
       const length = item.length || found[0].length;
       matches.push({
-        message: item.message,
+        message: typeof item.message === "function" ? item.message(found[0]) : item.message,
         shortMessage: item.shortMessage,
         offset,
         length,

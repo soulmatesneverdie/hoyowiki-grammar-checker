@@ -1458,6 +1458,22 @@
     }
   }
 
+  function slashFormRanges(text) {
+    const ranges = [];
+    const re = /[\p{L}]+(?:\/[\p{L}]+)+/gu;
+    let match;
+    while ((match = re.exec(text))) {
+      ranges.push([match.index, match.index + match[0].length]);
+    }
+    return ranges;
+  }
+
+  function intersectsSlashForm(ranges, start, end) {
+    return ranges.some(
+      ([rangeStart, rangeEnd]) => start < rangeEnd && rangeStart < end
+    );
+  }
+
   async function checkSpelling(text, language) {
     if (!state.settings.spelling) return [];
     const spell = await ensureSpell(language);
@@ -1473,6 +1489,7 @@
     }
     const isInsideUrl = (offset) =>
       urlRanges.some(([start, end]) => offset >= start && offset < end);
+    const slashRanges = slashFormRanges(text);
     const limit = Math.min(tokens.length, 22000);
     const capitalisedElsewhere = new Set();
     for (const item of tokens) {
@@ -1493,6 +1510,7 @@
       if (raw.length < 3) continue;
       if (/[0-9]/.test(raw)) continue;
       if (isInsideUrl(token.start)) continue;
+      if (intersectsSlashForm(slashRanges, token.start, token.end)) continue;
       if (/https?|www/i.test(raw)) continue;
       if (/['’]/.test(raw)) continue;
       if (/[a-z][A-Z]/.test(raw)) continue;
@@ -1665,6 +1683,7 @@
 
   function mapLanguageTool(matches, text, offsetBase = 0) {
     const issues = [];
+    const slashRanges = slashFormRanges(text);
 
     const isRussianDashRule = (ruleId, message, shortMessage) => {
       if (state.lastLanguage !== "ru") return false;
@@ -1703,6 +1722,7 @@
       const match = matches[index];
       if (!match || !Number.isFinite(match.offset) || !Number.isFinite(match.length)) continue;
       if (match.length <= 0) continue;
+      if (intersectsSlashForm(slashRanges, match.offset, match.offset + match.length)) continue;
       const issueType = (match.rule && match.rule.issueType) || "grammar";
       const ruleId = (match.rule && match.rule.id) || "";
 
