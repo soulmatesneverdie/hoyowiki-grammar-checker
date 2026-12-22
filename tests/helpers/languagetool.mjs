@@ -21,6 +21,13 @@ const RULES = [
     replacements: []
   },
   {
+    pattern: /,(?=[А-ЯЁA-Zа-яё])/g,
+    rule: { id: "COMMA_SPACE", description: "Missing space after comma", issueType: "grammar" },
+    message: "Нужен пробел после запятой",
+    shortMessage: "Пробел после запятой",
+    replacements: [", "]
+  },
+  {
     pattern: / - /g,
     rule: { id: "DASH_RULE", description: "Дефис вместо тире", issueType: "typographical" },
     message: "Используйте тире вместо дефиса.",

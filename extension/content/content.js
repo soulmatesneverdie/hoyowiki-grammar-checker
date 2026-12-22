@@ -1062,14 +1062,17 @@
       const nextGrammarOnly =
         grammarOnly || element.tagName === "RT" || mce;
       const nextSpellingOnly = spellingOnly || isHeadingElement(element);
-      const inlineBoundary =
+      const ruby =
         element.tagName === "RUBY" ||
-        mce ||
-        (element.classList &&
-          element.classList.contains("custom-ruby-wrapper"));
+        (element.classList && element.classList.contains("custom-ruby-wrapper"));
+      const inlineBoundary = ruby || mce;
       if (inlineBoundary) lastTextNode = null;
       const block = BLOCK_TAGS.has(element.tagName) && !inlineBoundary;
       if (block) appendRaw("\n");
+      if (ruby) {
+        const previousPart = rawParts.length ? rawParts[rawParts.length - 1] : "";
+        if (previousPart && !/\s/.test(previousPart[previousPart.length - 1])) appendRaw(" ");
+      }
       for (const child of element.childNodes) {
         walk(child, annotation, nextGrammarOnly, nextSpellingOnly);
       }
