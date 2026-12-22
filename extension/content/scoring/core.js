@@ -2387,7 +2387,13 @@
         contentHasData(current)
       ) {
         const addedRows = addedListEntryRows(module, base, menu);
-        const fallbackRows = addedRows.length ? addedRows : [baseEditRow(module)].filter(Boolean);
+        const talentScalingGained =
+          moduleComponentName(module) === "talent" &&
+          (current.talentScaling || 0) - ((base && base.content && base.content.talentScaling) || 0) > 0;
+        const talentRows = talentScalingGained
+          ? [decidedRow(module, "characterArchive.talentScaling", "char-talent-scaling", "Talents", 1)].filter(Boolean)
+          : [];
+        const fallbackRows = addedRows.length ? addedRows : talentRows.length ? talentRows : [baseEditRow(module)].filter(Boolean);
         for (const fallbackRow of fallbackRows) {
           rows.push({ ...fallbackRow, key: `${keyPrefix}|${fallbackRow.rule.id}` });
         }
@@ -2894,6 +2900,7 @@
       mentionRows: 0,
       additionalEntries: 0,
       birthdayEntries: 0,
+      talentScaling: 0,
       mediaRich: 0,
       mediaLink: 0,
       rawLength: 0,
@@ -3964,6 +3971,7 @@
     "media.link": { reward: 20, localization: 10 },
 
     "characterArchive.voiceOver": { reward: 100, localization: 100 },
+    "characterArchive.talentScaling": { reward: 100, localization: 0 },
     "characterArchive.questDescriptionIncomplete": { reward: 20, localization: 10 },
     "quests.timeline": { reward: 100, localization: 100 },
     "quests.additionalInformation": { reward: 20, localization: 20 },
@@ -5529,6 +5537,7 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       linkedTables: value.linkedTables || 0,
       additionalEntries: value.additionalEntries || undefined,
       birthdayEntries: value.birthdayEntries || 0,
+      talentScaling: value.talentScaling || 0,
       mentionRows: value.mentionRows || 0,
       recommendations: value.recommendations || null,
       mediaRich: value.mediaRich || 0,
@@ -7161,6 +7170,27 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     return /\d{4}/.test(title) && BIRTHDAY_ENTRY_MARKER.test(title);
   }
 
+  function isEmptyAscensionItem(item) {
+    if (!item || typeof item !== "object") return false;
+    const materials = item.materials;
+    if (Array.isArray(materials) ? materials.length : Boolean(materials)) return false;
+    if (!Array.isArray(item.combatList)) return true;
+    return item.combatList
+      .slice(1)
+      .every((row) => {
+        const values = row && Array.isArray(row.values) ? row.values : row && row.values != null ? [row.values] : [];
+        return values.every((value) => !String(value == null ? "" : value).trim());
+      });
+  }
+
+  function hasTalentScaling(item) {
+    if (!item || typeof item !== "object" || !Array.isArray(item.attributes) || !item.attributes.length) return false;
+    return item.attributes.some((row) => {
+      const values = row && Array.isArray(row.values) ? row.values : Array.isArray(row) ? row : [];
+      return values.some((value) => String(value == null ? "" : value).trim());
+    });
+  }
+
   function extractContent(module) {
     const content = emptyContent();
     if (!module) return content;
@@ -7282,6 +7312,8 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
         }
         content.rawLength -= dataLength;
         for (const item of payload.list) {
+          if (component.component_id === "ascension" && isEmptyAscensionItem(item)) continue;
+          if (component.component_id === "talent" && hasTalentScaling(item)) content.talentScaling += 1;
           const value = listItemIdentity(item);
           content.rawLength += value.length;
           content.items.push({
@@ -7502,6 +7534,7 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       mentionRows: moduleContent.mentionRows || 0,
       additionalEntries: moduleContent.additionalEntries || 0,
       birthdayEntries: moduleContent.birthdayEntries || 0,
+      talentScaling: moduleContent.talentScaling || 0,
       recommendations: moduleContent.recommendations || null,
       skills: apiModule && (apiModule.components || []).some((item) => item.component_id === "talent")
         ? (moduleContent.items || []).length
