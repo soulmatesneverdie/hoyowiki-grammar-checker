@@ -20,10 +20,10 @@ test("glossary carries the darshan name in its lowercase form", () => {
   assert.equal(entries[0].count, 1);
 });
 
-test("the fae entry already indexes the lowercase alvy form", () => {
+test("the fae entry indexes both lowercase alvy forms", () => {
   const entries = names.filter((entry) => entry.id === "fae");
   assert.equal(entries.length, 1);
   assert.deepEqual(entries[0].en, ["Fae"]);
   assert.deepEqual(entries[0].ru, ["Альвы"]);
-  assert.deepEqual(entries[0].ruForms, ["альвы"]);
+  assert.deepEqual(entries[0].ruForms, ["альвы", "альва"]);
 });
