@@ -1816,6 +1816,25 @@
     return total;
   }
 
+  function tableElementChapterRows(table) {
+    let total = 0;
+    const rows = [...table.querySelectorAll("tr")];
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index];
+      const cells = [...row.children].filter(
+        (cell) => cell.tagName === "TD" || cell.tagName === "TH"
+      );
+      const empty =
+        cells.every((cell) => !cellText(cell)) &&
+        !row.querySelector(`${ENTRY_SELECTOR}, img, custom-image, picture`);
+      if (empty) continue;
+      if (index === 0 && rowLooksLikeHeader(row)) continue;
+      if (!cells.length || !cellText(cells[0])) continue;
+      total += 1;
+    }
+    return total;
+  }
+
   function tableDataRows(root) {
     if (!root) return 0;
     let total = 0;
@@ -1846,7 +1865,7 @@
         }
         if (child.nodeType !== 1) continue;
         if (child.tagName === "TABLE") {
-          total += tableElementDataRows(child);
+          total += tableElementChapterRows(child);
           continue;
         }
         if (!child.querySelector("table") && isAchievementLabel(child.textContent)) {
@@ -4580,7 +4599,6 @@
           "objective"
         );
       } else if (/reward/.test(title) || /награ/.test(raw)) {
-        if (menu !== "Archon Quests") continue;
         const quantity =
           subsection.rewardsDataRows != null ? subsection.rewardsDataRows : subsection.dataRows || 0;
         if (!quantity) continue;

@@ -26,6 +26,34 @@ function rewardsItemsTable(offset = 0) {
   );
 }
 
+function chapterRewardsTable(chapterCount = 2) {
+  const chapters = ["Первая глава", "Вторая глава"];
+  const rows = chapters
+    .slice(0, chapterCount)
+    .map(
+      (name, index) =>
+        `<tr><td><p>${name}</p></td>` +
+        `<td><p><custom-entry name="Mora" epid="${3333 + index}" displaystyle="card"></custom-entry></p></td></tr>`
+    )
+    .join("");
+  return (
+    `<table><tbody>` +
+    `<tr><td><p>Задание</p></td><td><p>Награда</p></td></tr>` +
+    rows +
+    `<tr><td><p></p></td><td><p></p></td></tr>` +
+    `</tbody></table>`
+  );
+}
+
+function textFirstCellRewardsTable() {
+  return (
+    `<table><tbody><tr>` +
+    `<td><p>Phần thưởng.</p></td>` +
+    `<td><p><custom-entry name="Mora" epid="3333" displaystyle="card"></custom-entry></p></td>` +
+    `</tr></tbody></table>`
+  );
+}
+
 function questPage(html, menuName = "Secret Tsarist Assignment") {
   return {
     id: ENTRY_ID,
@@ -104,7 +132,7 @@ const REWARDS_EMPTY_HTML =
   `<h3>NPC Tham Gia</h3>` +
   table(["Chayka"]);
 
-const ARCHON_REWARDS_TWO_TABLES_HTML =
+const REWARDS_TWO_ITEMS_TABLES_HTML =
   `<h3>Điều Kiện Mở Khoá</h3>` +
   table(["Hạng mạo hiểm 28 trở lên.", "Hoàn thành nhiệm vụ trước đó."]) +
   `<h3>Phần Thưởng</h3>` +
@@ -117,11 +145,47 @@ const ARCHON_REWARDS_TWO_TABLES_HTML =
   `<h3>NPC Tham Gia</h3>` +
   table(["Chayka"]);
 
-const ARCHON_REWARDS_EMPTY_ITEMS_HTML =
+const REWARDS_EMPTY_ITEMS_HTML =
   `<h3>Điều Kiện Mở Khoá</h3>` +
   table(["Hạng mạo hiểm 28 trở lên.", "Hoàn thành nhiệm vụ trước đó."]) +
   `<h3>Phần Thưởng</h3>` +
   emptyTable() +
+  `<p>Thành Tựu</p>` +
+  table(["Không"]) +
+  `<h3>Nhân Vật Tham Gia</h3>` +
+  table(["Nhân vật tham gia."]) +
+  `<h3>NPC Tham Gia</h3>` +
+  table(["Chayka"]);
+
+const CHAPTER_REWARDS_HTML =
+  `<h3>Điều Kiện Mở Khoá</h3>` +
+  table(["Hạng mạo hiểm 28 trở lên.", "Hoàn thành nhiệm vụ trước đó."]) +
+  `<h3>Награды дневника приключений Снежной</h3>` +
+  chapterRewardsTable() +
+  `<p>Thành Tựu</p>` +
+  table(["Không"]) +
+  `<h3>Nhân Vật Tham Gia</h3>` +
+  table(["Nhân vật tham gia."]) +
+  `<h3>NPC Tham Gia</h3>` +
+  table(["Chayka"]);
+
+const CHAPTER_HEADER_ONLY_HTML =
+  `<h3>Điều Kiện Mở Khoá</h3>` +
+  table(["Hạng mạo hiểm 28 trở lên.", "Hoàn thành nhiệm vụ trước đó."]) +
+  `<h3>Награды дневника приключений Снежной</h3>` +
+  chapterRewardsTable(0) +
+  `<p>Thành Tựu</p>` +
+  table(["Không"]) +
+  `<h3>Nhân Vật Tham Gia</h3>` +
+  table(["Nhân vật tham gia."]) +
+  `<h3>NPC Tham Gia</h3>` +
+  table(["Chayka"]);
+
+const TEXT_FIRST_CELL_ITEMS_HTML =
+  `<h3>Điều Kiện Mở Khoá</h3>` +
+  table(["Hạng mạo hiểm 28 trở lên.", "Hoàn thành nhiệm vụ trước đó."]) +
+  `<h3>Phần Thưởng</h3>` +
+  textFirstCellRewardsTable() +
   `<p>Thành Tựu</p>` +
   table(["Không"]) +
   `<h3>Nhân Vật Tham Gia</h3>` +
@@ -284,12 +348,12 @@ test("vi-vn quest information module 10171 scores 90 in editor view", () => {
   );
 });
 
-test("vi-vn quest information rewards pay nothing outside quest chapters", () => {
+test("vi-vn quest information first-cell text rewards rows pay as chapter rows", () => {
   const two = auditViewFor(REWARDS_TWO_HTML).rows.find((item) => String(item.id) === MODULE_ID);
   assert.ok(two, "quest information module row must exist");
-  assert.equal(two.suggested, 90);
-  assert.equal(two.localization, 50);
-  assertNoRewardsBreakdown(two.editRows);
+  assert.equal(two.suggested, 110);
+  assert.equal(two.localization, 60);
+  assertChapterBreakdown(two.editRows, 2);
 
   const empty = auditViewFor(REWARDS_EMPTY_HTML).rows.find((item) => String(item.id) === MODULE_ID);
   assert.ok(empty, "quest information module row must exist");
@@ -298,13 +362,22 @@ test("vi-vn quest information rewards pay nothing outside quest chapters", () =>
   assertNoRewardsBreakdown(empty.editRows);
 });
 
-test("vi-vn Archon Quests quest information pays one live rewards row", () => {
-  const view = auditViewFor(MAIN_HTML, { menu: "Archon Quests" });
+test("vi-vn quest information rewards-items row with first-cell text pays as a chapter row", () => {
+  const view = auditViewFor(TEXT_FIRST_CELL_ITEMS_HTML);
   const row = view.rows.find((item) => String(item.id) === MODULE_ID);
   assert.ok(row, "quest information module row must exist");
   assert.equal(row.suggested, 100);
   assert.equal(row.localization, 55);
   assertChapterBreakdown(row.editRows, 1);
+});
+
+test("vi-vn Archon Quests quest information pays nothing for a rewards-items row", () => {
+  const view = auditViewFor(MAIN_HTML, { menu: "Archon Quests" });
+  const row = view.rows.find((item) => String(item.id) === MODULE_ID);
+  assert.ok(row, "quest information module row must exist");
+  assert.equal(row.suggested, 90);
+  assert.equal(row.localization, 50);
+  assertNoRewardsBreakdown(row.editRows);
   assert.equal((view.sectionFlags || []).length, 0);
   assert.equal(
     (view.warnings || []).some((warning) => /unrecognised|unrecognized/i.test(String(warning))),
@@ -314,26 +387,55 @@ test("vi-vn Archon Quests quest information pays one live rewards row", () => {
   const editor = editorViewFor(MAIN_HTML, "Archon Quests");
   const item = (editor.modules || []).find((entry) => String(entry.module?.id) === MODULE_ID);
   assert.ok(item, "quest information module must be present in editor view");
-  assert.equal(item.min, 100);
-  assert.equal(item.locMin, 55);
-  assert.equal(editor.totalMin, 100);
-  assertChapterBreakdown(item.rows, 1);
+  assert.equal(item.min, 90);
+  assert.equal(item.locMin, 50);
+  assert.equal(editor.totalMin, 90);
+  assertNoRewardsBreakdown(item.rows);
 });
 
-test("vi-vn Archon Quests quest information pays two rewards tables and excludes the achievement table", () => {
-  const twoTables = auditViewFor(ARCHON_REWARDS_TWO_TABLES_HTML, { menu: "Archon Quests" })
+test("vi-vn Archon Quests quest information pays nothing for two rewards-items tables and excludes the achievement table", () => {
+  const twoTables = auditViewFor(REWARDS_TWO_ITEMS_TABLES_HTML, { menu: "Archon Quests" })
     .rows.find((item) => String(item.id) === MODULE_ID);
   assert.ok(twoTables, "quest information module row must exist");
-  assert.equal(twoTables.suggested, 110);
-  assert.equal(twoTables.localization, 60);
-  assertChapterBreakdown(twoTables.editRows, 2);
+  assert.equal(twoTables.suggested, 90);
+  assert.equal(twoTables.localization, 50);
+  assertNoRewardsBreakdown(twoTables.editRows);
 
-  const emptyItems = auditViewFor(ARCHON_REWARDS_EMPTY_ITEMS_HTML, { menu: "Archon Quests" })
+  const emptyItems = auditViewFor(REWARDS_EMPTY_ITEMS_HTML, { menu: "Archon Quests" })
     .rows.find((item) => String(item.id) === MODULE_ID);
   assert.ok(emptyItems, "quest information module row must exist");
   assert.equal(emptyItems.suggested, 90);
   assert.equal(emptyItems.localization, 50);
   assertNoRewardsBreakdown(emptyItems.editRows);
+});
+
+test("vi-vn World Quests quest information pays two chapter rewards rows", () => {
+  const view = auditViewFor(CHAPTER_REWARDS_HTML, { menu: "World Quests" });
+  const row = view.rows.find((item) => String(item.id) === MODULE_ID);
+  assert.ok(row, "quest information module row must exist");
+  assert.equal(row.suggested, 110);
+  assert.equal(row.localization, 60);
+  assertChapterBreakdown(row.editRows, 2);
+  assert.equal((view.sectionFlags || []).length, 0);
+  assert.equal(
+    (view.warnings || []).some((warning) => /unrecognised|unrecognized/i.test(String(warning))),
+    false
+  );
+
+  const editor = editorViewFor(CHAPTER_REWARDS_HTML, "World Quests");
+  const item = (editor.modules || []).find((entry) => String(entry.module?.id) === MODULE_ID);
+  assert.ok(item, "quest information module must be present in editor view");
+  assert.equal(item.min, 110);
+  assert.equal(item.locMin, 60);
+  assert.equal(editor.totalMin, 110);
+  assertChapterBreakdown(item.rows, 2);
+
+  const headerOnly = auditViewFor(CHAPTER_HEADER_ONLY_HTML, { menu: "World Quests" })
+    .rows.find((entry) => String(entry.id) === MODULE_ID);
+  assert.ok(headerOnly, "quest information module row must exist");
+  assert.equal(headerOnly.suggested, 90);
+  assert.equal(headerOnly.localization, 50);
+  assertNoRewardsBreakdown(headerOnly.editRows);
 });
 
 test("vi-vn quest information module 10171 first-fill scores the same 90", () => {
