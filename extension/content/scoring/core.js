@@ -1798,24 +1798,65 @@
     );
   }
 
+  function tableElementDataRows(table) {
+    let total = 0;
+    const rows = [...table.querySelectorAll("tr")];
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index];
+      const cells = [...row.children].filter(
+        (cell) => cell.tagName === "TD" || cell.tagName === "TH"
+      );
+      const empty =
+        cells.every((cell) => !cellText(cell)) &&
+        !row.querySelector(`${ENTRY_SELECTOR}, img, custom-image, picture`);
+      if (empty) continue;
+      if (index === 0 && rowLooksLikeHeader(row)) continue;
+      total += 1;
+    }
+    return total;
+  }
+
   function tableDataRows(root) {
     if (!root) return 0;
     let total = 0;
     for (const table of root.querySelectorAll("table")) {
-      const rows = [...table.querySelectorAll("tr")];
-      for (let index = 0; index < rows.length; index += 1) {
-        const row = rows[index];
-        const cells = [...row.children].filter(
-          (cell) => cell.tagName === "TD" || cell.tagName === "TH"
-        );
-        const empty =
-          cells.every((cell) => !cellText(cell)) &&
-          !row.querySelector(`${ENTRY_SELECTOR}, img, custom-image, picture`);
-        if (empty) continue;
-        if (index === 0 && rowLooksLikeHeader(row)) continue;
-        total += 1;
-      }
+      total += tableElementDataRows(table);
     }
+    return total;
+  }
+
+  function rewardsDataRowsInElement(root) {
+    if (!root || typeof root.querySelectorAll !== "function") return 0;
+    let total = 0;
+    let seenAchievement = false;
+    const isAchievementLabel = (text) => {
+      const value = String(text || "").replace(/\s+/g, " ").trim();
+      if (!value) return false;
+      return (
+        /achievement/.test(normalise(sectionEnglish(value))) ||
+        /достижени|thành tựu/i.test(value)
+      );
+    };
+    const visit = (node) => {
+      for (const child of node.childNodes) {
+        if (seenAchievement) return;
+        if (child.nodeType === 3) {
+          if (isAchievementLabel(child.textContent)) seenAchievement = true;
+          continue;
+        }
+        if (child.nodeType !== 1) continue;
+        if (child.tagName === "TABLE") {
+          total += tableElementDataRows(child);
+          continue;
+        }
+        if (!child.querySelector("table") && isAchievementLabel(child.textContent)) {
+          seenAchievement = true;
+          return;
+        }
+        visit(child);
+      }
+    };
+    visit(root);
     return total;
   }
 
@@ -2243,6 +2284,7 @@
         mediaRich: content.mediaRich,
         mediaLink: content.mediaLink,
         ...counts,
+        rewardsDataRows: rewardsDataRowsInElement(body),
         sections: counts.textLength ? 1 : 0
       });
     }
@@ -4538,7 +4580,9 @@
           "objective"
         );
       } else if (/reward/.test(title) || /награ/.test(raw)) {
-        const quantity = subsection.dataRows || 0;
+        if (menu !== "Archon Quests") continue;
+        const quantity =
+          subsection.rewardsDataRows != null ? subsection.rewardsDataRows : subsection.dataRows || 0;
         if (!quantity) continue;
         row = sheetFlatRow(
           module,
