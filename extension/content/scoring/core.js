@@ -543,6 +543,11 @@
     "rèn": "forging",
     "công dụng": "usage",
     "cửa hàng": "shop",
+    "thông tin nhiệm vụ": "quest information",
+    "điều kiện mở khoá": "properties",
+    "phần thưởng": "rewards",
+    "nhân vật tham gia": "related characters",
+    "npc tham gia": "related npcs",
     "özellikler": "attributes",
     "karakter geliştirme": "character ascension",
     "silah yükseltme": "weapon ascension",
@@ -1798,8 +1803,18 @@
     let total = 0;
     for (const table of root.querySelectorAll("table")) {
       const rows = [...table.querySelectorAll("tr")];
-      if (!rows.length) continue;
-      total += Math.max(0, rows.length - (rowLooksLikeHeader(rows[0]) ? 1 : 0));
+      for (let index = 0; index < rows.length; index += 1) {
+        const row = rows[index];
+        const cells = [...row.children].filter(
+          (cell) => cell.tagName === "TD" || cell.tagName === "TH"
+        );
+        const empty =
+          cells.every((cell) => !cellText(cell)) &&
+          !row.querySelector(`${ENTRY_SELECTOR}, img, custom-image, picture`);
+        if (empty) continue;
+        if (index === 0 && rowLooksLikeHeader(row)) continue;
+        total += 1;
+      }
     }
     return total;
   }
@@ -4524,6 +4539,7 @@
         );
       } else if (/reward/.test(title) || /награ/.test(raw)) {
         const quantity = subsection.dataRows || 0;
+        if (!quantity) continue;
         row = sheetFlatRow(
           module,
           "2.2/quests/rewards",
@@ -4534,6 +4550,7 @@
         );
       } else if (/achievement|достижени/.test(title) || /достижени/.test(raw)) {
         const quantity = subsection.dataRows || 0;
+        if (!quantity) continue;
         row = sheetFlatRow(
           module,
           "2.2/quests/achievements",
