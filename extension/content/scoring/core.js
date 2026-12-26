@@ -2588,7 +2588,14 @@
       }
     }
 
-    if (firstFill && checklist && checklist.kind === "game_mechanics") {
+    const gameMechanicsChecklist = firstFill && checklist && checklist.kind === "game_mechanics";
+    const gameMechanicsFilterIds = gameMechanicsChecklist ? scoringEnv().filterIds : null;
+    const gameMechanicsFilterApplies =
+      !gameMechanicsFilterIds ||
+      typeof gameMechanicsFilterIds.has !== "function" ||
+      !gameMechanicsFilterIds.size ||
+      gameMechanicsFilterIds.has("4166");
+    if (gameMechanicsChecklist && gameMechanicsFilterApplies) {
       const total = roundReward(checklistOnlyTotal(checklist));
       const label = `${checklist.sheet} — ${t("checklist.wholeArticle", "вся статья")}`;
       for (const item of items) setItemRows(item, []);
