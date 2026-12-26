@@ -5,8 +5,8 @@ import { coreWindow, rulesFor, scoreArticleView } from "../helpers/core-node.mjs
 const ENTRY_ID = "13836";
 const MODULE_TITLE = "추천 무기 및 성유물";
 
-const entry = (name, epid) =>
-  `<custom-entry name="${name}" epid="${epid}" amount="0" displaystyle="card" menuid="2"></custom-entry>`;
+const entry = (name, epid, displaystyle = "card") =>
+  `<custom-entry name="${name}" epid="${epid}" amount="0" displaystyle="${displaystyle}" menuid="2"></custom-entry>`;
 
 function teamTable(members, description) {
   return (
@@ -18,14 +18,14 @@ function teamTable(members, description) {
   );
 }
 
-const weaponRow = (name, epid) =>
-  `<tr><td><p>${entry(name, epid)}</p></td><td><p>${name} 설명입니다.</p></td></tr>`;
+const weaponRow = (name, epid, prefix = "") =>
+  `<tr><td><p>${prefix}${entry(name, epid)}</p></td><td><p>${name} 설명입니다.</p></td></tr>`;
 
 const setRow = (name, epid) =>
   `<tr><td><p>${entry(name, epid)}</p></td><td><p>세트 효과 설명입니다.</p></td></tr>`;
 
 const comboRow = (first, second) =>
-  `<tr><td><p>${entry(first.name, first.epid)}${entry(second.name, second.epid)}</p></td><td><p>2세트 조합 설명입니다.</p></td></tr>`;
+  `<tr><td><p>${entry(first.name, first.epid, first.displaystyle)}${entry(second.name, second.epid, second.displaystyle)}</p></td><td><p>2세트 조합 설명입니다.</p></td></tr>`;
 
 function mainStatsTable() {
   return (
@@ -51,7 +51,20 @@ function recommendationsHtml() {
     })
   );
   const teamTables = [
-    ...teams.map((members, index) => teamTable(members, `팀 ${index + 1} 설명입니다.`)),
+    ...teams.map((members, index) =>
+      teamTable(
+        members,
+        index === 0
+          ? [
+              ["대체01", "9001"],
+              ["대체02", "9002"],
+              ["대체03", "9003"]
+            ]
+              .map(([name, epid]) => entry(name, epid, "text"))
+              .join("")
+          : `팀 ${index + 1} 설명입니다.`
+      )
+    ),
     teamTable(teams[0], "중복 팀 설명입니다.")
   ].join("");
 
@@ -69,8 +82,8 @@ function recommendationsHtml() {
     ["무기08", "2108"],
     ["무기09", "2109"]
   ];
-  const weaponsTable = (weapons) =>
-    `<table><tbody>${weapons.map(([name, epid]) => weaponRow(name, epid)).join("")}</tbody></table>`;
+  const weaponsTable = (weapons, firstPrefix = "") =>
+    `<table><tbody>${weapons.map(([name, epid], index) => weaponRow(name, epid, index === 0 ? firstPrefix : "")).join("")}</tbody></table>`;
 
   const supporterSets = [
     ["성유물01", "3101"],
@@ -87,6 +100,11 @@ function recommendationsHtml() {
     { name: "성유물06", epid: "3106" }
   ];
   const comboTable = `<table><tbody>${comboRow(combo[0], combo[1])}</tbody></table>`;
+  const mainCombo = [
+    { name: "성유물03", epid: "3103" },
+    { name: "성유물99", epid: "3199", displaystyle: "text" }
+  ];
+  const mainComboTable = `<table><tbody>${comboRow(mainCombo[0], mainCombo[1])}</tbody></table>`;
 
   return (
     teamTables +
@@ -94,7 +112,7 @@ function recommendationsHtml() {
     "<h3>★5 무기</h3>" +
     weaponsTable(supporterWeapons.slice(0, 3)) +
     "<h3>★4 무기</h3>" +
-    weaponsTable(supporterWeapons.slice(3)) +
+    weaponsTable(supporterWeapons.slice(3), entry("무기99", "2199", "text")) +
     "<h2><strong>추천 무기 (메인 딜러)</strong></h2>" +
     "<h3>★5 무기</h3>" +
     weaponsTable(mainWeapons.slice(0, 3)) +
@@ -113,7 +131,7 @@ function recommendationsHtml() {
     "<h3>4세트</h3>" +
     setsTable(mainSets) +
     "<h3>2세트+2세트</h3>" +
-    comboTable
+    mainComboTable
   );
 }
 

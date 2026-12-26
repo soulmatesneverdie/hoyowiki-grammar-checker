@@ -160,11 +160,11 @@
    "included": true,
    "name": "Team Recommendations",
    "ruleId": "2.2/character-archive/team-recommendations",
-   "qty": 4,
-   "min": 80,
-   "max": 80,
-   "locMin": 40,
-   "locMax": 40
+   "qty": 3,
+   "min": 60,
+   "max": 60,
+   "locMin": 30,
+   "locMax": 30
   },
   {
    "module": "Storia",
@@ -202,12 +202,12 @@
  ],
  "totals": {
   "orig": {
-   "min": 2860,
-   "max": 2860
+   "min": 2840,
+   "max": 2840
   },
   "loc": {
-   "min": 2220,
-   "max": 2220
+   "min": 2210,
+   "max": 2210
   }
  }
 }

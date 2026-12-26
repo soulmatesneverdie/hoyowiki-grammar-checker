@@ -1611,8 +1611,10 @@
           node.matches(ENTRY_SELECTOR) &&
           !(node.parentElement && node.parentElement.closest(ENTRY_SELECTOR))
         ) {
-          const name = entryName(node);
-          if (name && !names.includes(name)) names.push(name);
+          if (isEntryCard(node)) {
+            const name = entryName(node);
+            if (name && !names.includes(name)) names.push(name);
+          }
         }
         continue;
       }
@@ -1643,7 +1645,8 @@
     let block = "";
     let teamExamples = false;
     let found = false;
-    const cardNames = (node) => [...node.querySelectorAll(ENTRY_SELECTOR)].map(entryName).filter(Boolean);
+    const cardNames = (node) =>
+      [...node.querySelectorAll(ENTRY_SELECTOR)].filter(isEntryCard).map(entryName).filter(Boolean);
     const cardTeam = (paragraph) => {
       const names = cardNames(paragraph);
       const clone = paragraph.cloneNode(true);
