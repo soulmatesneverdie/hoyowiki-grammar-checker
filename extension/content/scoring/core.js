@@ -597,6 +597,7 @@
     "제작": "crafting",
     "상점": "shop",
     "관련 아이템": "related items",
+    "추천 무기 및 성유물": "Weapon and Artifact Recommendations",
     "วัสดุที่เกี่ยวข้อง": "related materials",
     "ดรอปจาก": "dropped by",
     "ยกระดับพรสวรรค์ของตัวละคร": "talent ascension",
@@ -1624,9 +1625,9 @@
 
   const RECOMMENDATION_BLOCKS = [
     ["talent", /обзор талантов|talent overview|panoramica dei talenti|tổng quan thiên phú|nivel y talentos/],
-    ["artifact", /артефакт|artifact|artefact|artefat|manufatt|thánh di vật/],
-    ["weapon", /оруж|weapon|\barmi\b|\barmas\b|vũ khí/],
-    ["team", /отряд|рекомендации по персонажам|team|đội hình|equipo|\btimes\b/]
+    ["artifact", /артефакт|artifact|artefact|artefat|manufatt|thánh di vật|성유물/],
+    ["weapon", /оруж|weapon|\barmi\b|\barmas\b|vũ khí|무기/],
+    ["team", /отряд|рекомендации по персонажам|team|đội hình|equipo|\btimes\b|조합/]
   ];
 
   const TEAM_EXAMPLES_HEADING = /примеры отрядов|team examples|team consigliati|đề xuất đội hình|recomendação de times/;
@@ -1650,6 +1651,8 @@
       return names.length >= 2 && !/[\p{L}\p{N}]/u.test(clone.textContent || "") ? names : null;
     };
     const addTeam = (names) => teams.add([...names].sort().join(" + "));
+    const normalisedLabel = (value) =>
+      String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
     for (const node of root.querySelectorAll("h1, h2, h3, h4, tr, p")) {
       const tag = node.tagName.toLowerCase();
       if (/^h\d$/.test(tag)) {
@@ -1661,6 +1664,24 @@
         if (block === "talent") talentOverview = true;
         teamExamples = block === "team" && TEAM_EXAMPLES_HEADING.test(title);
         continue;
+      }
+      if (tag === "p" && node.closest("tr")) {
+        const label = node.querySelector("strong, b");
+        if (label) {
+          const labelText = normalisedLabel(label.textContent);
+          const match =
+            labelText && labelText === normalisedLabel(node.textContent)
+              ? RECOMMENDATION_BLOCKS.find(
+                  ([name, pattern]) => name === "team" && pattern.test(labelText)
+                )
+              : null;
+          if (match) {
+            block = "team";
+            teamExamples = true;
+            found = true;
+            continue;
+          }
+        }
       }
       if (block === "team" && !teamExamples) {
         if (node.querySelector(ENTRY_SELECTOR)) teammates = true;
@@ -3812,7 +3833,7 @@
   }
 
   function isRecommendationsModule(module) {
-    return /рекомендац|recommend/i.test(String(module.titleEn || module.title || ""));
+    return /рекомендац|recommend|추천/i.test(String(module.titleEn || module.title || ""));
   }
 
   function isRecommendedCharactersModule(module) {
