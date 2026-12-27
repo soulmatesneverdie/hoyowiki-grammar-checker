@@ -487,6 +487,8 @@
     "obiettivi della missione": "quest objectives",
     "dialoghi": "dialogue",
     "dialogo": "dialogue",
+    "registro delle cronache": "chronicle log",
+    "registri di viaggio": "Anthology Chapter",
     "propiedades": "properties",
     "objetivos de misión": "quest objectives",
     "objetos de misión": "quest items",
@@ -3423,7 +3425,11 @@
       return true;
     }
     const text = String((module.content && module.content.text) || module.text || "");
-    return (text.match(TT_STORY_TEXT) || []).length >= 2;
+    if ((text.match(TT_STORY_TEXT) || []).length >= 2) return true;
+    const flow = travelersTalesFlow(module);
+    return Boolean(
+      flow && flow.filter((item) => !item.table && TT_DIALOGUE_LABEL.test(item.text)).length >= 2
+    );
   }
 
   const TT_DIALOGUE_LABEL =
@@ -3452,45 +3458,136 @@
     return parts.filter(Boolean).join("\n");
   }
 
+  function travelersTalesFlow(module) {
+    const root = moduleRoot(module);
+    if (!root || typeof root.querySelectorAll !== "function") return null;
+    const flow = [];
+    for (const node of root.querySelectorAll("p, h1, h2, h3, h4, h5, h6, table")) {
+      if (node.tagName === "TABLE") {
+        let nested = false;
+        for (let parent = node.parentElement; parent && parent !== root; parent = parent.parentElement) {
+          if (parent.tagName === "TABLE") {
+            nested = true;
+            break;
+          }
+        }
+        if (!nested) flow.push({ table: true, text: "", node });
+      } else if (!node.closest("table") && isLabelParagraph(node)) {
+        flow.push({ table: false, text: String(node.textContent || "").trim(), node });
+      }
+    }
+    return flow;
+  }
+
+  function travelersTalesLabelStories(module) {
+    const flow = travelersTalesFlow(module);
+    if (!flow) return null;
+    const kindOf = (text) => {
+      if (TT_DIALOGUE_LABEL.test(text) || sectionEnglish(text) === "dialogue") return "dialogue";
+      if (
+        sectionEnglish(text) === "starting location" ||
+        /starting location|начальная точка|^location$/i.test(text)
+      ) {
+        return "location";
+      }
+      if (
+        sectionEnglish(text) === "chronicle log" ||
+        /chronicle|diary|запись в путевом дневнике/i.test(text)
+      ) {
+        return "chronicle";
+      }
+      return "";
+    };
+    const boundaries = [];
+    for (let index = 0; index < flow.length; index += 1) {
+      const item = flow[index];
+      if (item.table || kindOf(item.text) || !/[:：]/.test(item.text)) continue;
+      let tables = 0;
+      let next = index + 1;
+      while (next < flow.length && flow[next].table) {
+        tables += 1;
+        next += 1;
+      }
+      if (!tables || next >= flow.length || flow[next].table || kindOf(flow[next].text) !== "location") continue;
+      boundaries.push(index);
+    }
+    if (!boundaries.length) return null;
+    const stories = { info: 0, location: 0, related: 0, chronicle: 0 };
+    for (let boundary = 0; boundary < boundaries.length; boundary += 1) {
+      const start = boundaries[boundary];
+      const end = boundary + 1 < boundaries.length ? boundaries[boundary + 1] : flow.length;
+      const tables = [];
+      let kind = "";
+      for (let index = start; index < end; index += 1) {
+        const item = flow[index];
+        if (item.table) tables.push({ node: item.node, kind });
+        else if (index > start) kind = kindOf(item.text);
+      }
+      if (!tables.length) continue;
+      const info = tables[0];
+      const location = tables.find((table) => table.kind === "location") || null;
+      const chronicle =
+        tables.find((table) => table.kind === "chronicle") ||
+        [...tables].reverse().find((table) => table !== info && table !== location) ||
+        null;
+      if (info) stories.info += 1;
+      if (location) stories.location += 1;
+      if (chronicle) stories.chronicle += 1;
+    }
+    return stories.info || stories.location || stories.chronicle ? stories : null;
+  }
+
   const CARD_SHOP_TITLE =
     /card shop|^shop\b|карточн[а-яё]* магазин|магазин|tienda|toko kartu|cửa hàng|negozio|boutique|loja|商店|ショップ|상점|ร้านค้า/i;
 
   function travelersTalesRows(module) {
-    const sections = headingSections(module, { includeTableHeadings: true });
-    if (!sections || !sections.length) return null;
+    const sections = headingSections(module, { includeTableHeadings: true }) || [];
     const questHeadings = sections.filter(
       (section) => section.level === 2 && TT_STORY_HEADING.test(String(section.title || "").trim())
     );
-    const groupLevel = questHeadings.length ? 2 : Math.min(...sections.map((section) => section.level));
-    const groups = sections.filter((section) => section.level === groupLevel);
-    if (!groups.length) return null;
+    const groupLevel = questHeadings.length
+      ? 2
+      : sections.length
+        ? Math.min(...sections.map((section) => section.level))
+        : null;
+    const groups = groupLevel == null ? [] : sections.filter((section) => section.level === groupLevel);
     const stories = { info: 0, location: 0, related: 0, chronicle: 0 };
-    for (let index = 0; index < groups.length; index += 1) {
-      const group = groups[index];
-      const next = groups[index + 1];
-      const children = sections.filter(
-        (section) =>
-          section.level > groupLevel && section.index > group.index && (!next || section.index < next.index)
-      );
-      const childTitled = (pattern) =>
-        children.find((section) => pattern.test(String(section.title || "").trim())) || null;
-      const info =
-        group.tables.find((table) => /description|условия открытия|награда|reward/i.test(table.textContent || "")) ||
-        group.tables[0];
-      const location =
-        childTitled(/starting location|начальная точка|^location$/i) ||
-        group.tables.find(
-          (table) =>
-            table.querySelector("custom-map, custom-image, .custom-image-wrapper, img, iframe") &&
-            !/description|requirements|reward|quest description/i.test(table.textContent || "")
+    const countHeadingGroups = () => {
+      for (let index = 0; index < groups.length; index += 1) {
+        const group = groups[index];
+        const next = groups[index + 1];
+        const children = sections.filter(
+          (section) =>
+            section.level > groupLevel && section.index > group.index && (!next || section.index < next.index)
         );
-      const related = childTitled(/^(related characters?|связанные персонажи|связанный персонаж)/i);
-      const chronicle = childTitled(/chronicle|diary|запись в путевом дневнике/i);
-      const chronicleTable = (chronicle && chronicle.tables[0]) || group.tables[group.tables.length - 1] || null;
-      if (info) stories.info += 1;
-      if (location) stories.location += 1;
-      if (related) stories.related += 1;
-      if (chronicleTable) stories.chronicle += 1;
+        const childTitled = (pattern) =>
+          children.find((section) => pattern.test(String(section.title || "").trim())) || null;
+        const info =
+          group.tables.find((table) => /description|условия открытия|награда|reward/i.test(table.textContent || "")) ||
+          group.tables[0];
+        const location =
+          childTitled(/starting location|начальная точка|^location$/i) ||
+          group.tables.find(
+            (table) =>
+              table.querySelector("custom-map, custom-image, .custom-image-wrapper, img, iframe") &&
+              !/description|requirements|reward|quest description/i.test(table.textContent || "")
+          );
+        const related = childTitled(/^(related characters?|связанные персонажи|связанный персонаж)/i);
+        const chronicle = childTitled(/chronicle|diary|запись в путевом дневнике/i);
+        const chronicleTable = (chronicle && chronicle.tables[0]) || group.tables[group.tables.length - 1] || null;
+        if (info) stories.info += 1;
+        if (location) stories.location += 1;
+        if (related) stories.related += 1;
+        if (chronicleTable) stories.chronicle += 1;
+      }
+    };
+    if (groups.length >= 2) {
+      countHeadingGroups();
+    } else {
+      const labelStories = travelersTalesLabelStories(module);
+      if (labelStories) Object.assign(stories, labelStories);
+      else if (groups.length === 1) countHeadingGroups();
+      else return null;
     }
     const rows = [
       stories.info &&
