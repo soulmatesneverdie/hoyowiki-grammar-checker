@@ -590,6 +590,7 @@
     "料理": "cooking",
     "鍛造": "forging",
     "天賦": "talent ascension",
+    "装備おすすめ": "Weapon and Artifact Recommendations",
     "위치": "location",
     "관련 업적": "achievements",
     "「전설의 길」 목표": "valiant chronicles",
@@ -1672,9 +1673,9 @@
   }
 
   const RECOMMENDATION_BLOCKS = [
-    ["talent", /обзор талантов|talent overview|panoramica dei talenti|tổng quan thiên phú|nivel y talentos|ringkasan talent/],
-    ["artifact", /артефакт|artifact|artefact|artefat|artefak|manufatt|thánh di vật|성유물/],
-    ["weapon", /оруж|weapon|\barmi\b|\barmas\b|senjata|vũ khí|무기/],
+    ["talent", /обзор талантов|talent overview|panoramica dei talenti|tổng quan thiên phú|nivel y talentos|ringkasan talent|概論/],
+    ["artifact", /артефакт|artifact|artefact|artefat|artefak|manufatt|thánh di vật|성유물|聖遺物/],
+    ["weapon", /оруж|weapon|\barmi\b|\barmas\b|senjata|vũ khí|무기|武器/],
     ["team", /отряд|рекомендации по персонажам|team|đội hình|equipo|\btimes\b|조합/]
   ];
 
@@ -3893,7 +3894,7 @@
   }
 
   function isRecommendationsModule(module) {
-    return /рекомендац|recommend|rekomendasi|추천/i.test(String(module.titleEn || module.title || ""));
+    return /рекомендац|recommend|rekomendasi|추천|おすすめ/i.test(String(module.titleEn || module.title || ""));
   }
 
   function isRecommendedCharactersModule(module) {
