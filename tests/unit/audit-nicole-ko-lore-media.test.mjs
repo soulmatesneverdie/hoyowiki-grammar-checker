@@ -337,3 +337,118 @@ test("ko-kr Alhaitham-shaped per-act images in the heading cell keep full quest 
   assert.equal(incomplete.locMin, 10);
   assert.equal(incomplete.locMax, 10);
 });
+
+function auditLoreViewFor(newHtml, oldHtml) {
+  const { core } = coreWindow("ko-kr");
+  const rules = rulesFor(core, {});
+  const english = core.englishReference(englishLorePage());
+  const newPage = lorePage(newHtml);
+  const oldPage = lorePage(oldHtml);
+  const pages = [newPage, english.page];
+  const env = {
+    rules,
+    english,
+    lang: "ko-kr",
+    placeName: core.placeNameState(pages, () => false, false),
+    filterIds: core.filterIdsOf(pages),
+    variant: {},
+    tier: {},
+    translation: {},
+    ascendReuse: {},
+    sectionChoices: Object.create(null)
+  };
+  return core.auditView({
+    env,
+    data: {
+      auditId: "test-nicole-ko-lore-media-banners",
+      entryId: ENTRY_ID,
+      lang: "ko-kr",
+      newPage,
+      oldPage,
+      audit: { audit_scores: {} },
+      scores: [
+        {
+          module_id: "35",
+          module_name: "배경",
+          default_scores: [
+            { type: "FirstTimeEditing", score: "0", min_score: "20", max_score: "500" },
+            { type: "ErrorCorrection", score: "0", min_score: "10", max_score: "10" },
+            { type: "UnpublishedContent", score: "0", min_score: "50", max_score: "100" },
+            { type: "Non", score: "0", min_score: "0", max_score: "0" },
+            { type: "AddNewContent", score: "0", min_score: "10", max_score: "500" }
+          ]
+        }
+      ]
+    },
+    english,
+    englishKey: ENTRY_ID,
+    checklist: core.checklistScope(rules.checklist[ENTRY_ID] || null),
+    compare: "diff"
+  });
+}
+
+const richEntry = (title, post) =>
+  `<h3><custom-image url="https://example.com/${post}.png"></custom-image><strong>${title}</strong></h3>` +
+  `<p>2026/01/07</p>` +
+  `<p>미디어 소개글의 본문으로 충분히 긴 텍스트입니다.</p>` +
+  `<custom-post posts="${post}"></custom-post>`;
+
+const bannerSegment = (title, posts) =>
+  `<h2>${title}</h2><table><tbody><tr><td><custom-post posts="${posts.join(",")}"></custom-post></td></tr></tbody></table>`;
+
+const MEDIA_OLD =
+  `<h1>캐릭터 소개</h1>` +
+  richEntry("첫 번째 소개글", "101") +
+  richEntry("두 번째 소개글", "102") +
+  richEntry("세 번째 소개글", "103");
+
+const MEDIA_NEW =
+  `<h1>캐릭터 소개</h1>` +
+  richEntry("첫 번째 소개글", "101") +
+  richEntry("두 번째 소개글", "102") +
+  richEntry("새 소개글", "104") +
+  bannerSegment("버전 업데이트", ["103", "105", "106"]) +
+  bannerSegment("이벤트", ["107", "108"]) +
+  bannerSegment("기타", ["109"]);
+
+test("ko-kr Nicole standalone banner segments pay gross on top of the net media delta", () => {
+  const view = auditLoreViewFor(MEDIA_NEW, MEDIA_OLD);
+  const lore = view.rows.find((row) => String(row.id) === "35");
+  assert.ok(lore, "lore module row must exist");
+  const media = (lore.editRows || []).find((row) => row.rule?.id === "media-module");
+  assert.ok(media, `media edit row expected: ${JSON.stringify(lore.editRows)}`);
+  assert.equal(media.reward.min, 240);
+  assert.equal(media.reward.max, 240);
+  assert.equal(media.localization.min, 120);
+  assert.equal(media.localization.max, 120);
+  assert.equal(media.quantity, 12);
+  assert.equal(lore.suggested, 240);
+  assert.equal(lore.localization, 120);
+});
+
+test("ko-kr Nicole whole media view keeps rich and link rates without the banner gross term", () => {
+  const snapshot = scoreWhole(MEDIA_NEW);
+  const row = snapshot.rows.find((item) => item.ruleId === "media-module");
+  assert.ok(row, `media row expected: ${JSON.stringify(snapshot.rows)}`);
+  assert.equal(row.qty, 9);
+  assert.equal(row.min, 270);
+  assert.equal(row.max, 270);
+  assert.equal(row.locMin, 180);
+  assert.equal(row.locMax, 180);
+});
+
+test("ko-kr Nicole unchanged banner block pays no gross term when other lore text changes", () => {
+  const mediaHtml =
+    `<h1>캐릭터 소개</h1>` +
+    richEntry("첫 번째 소개글", "201") +
+    bannerSegment("버전 업데이트", ["202", "203"]);
+  const view = auditLoreViewFor(
+    mediaHtml + `<h1>인물 관계</h1>` + goldName("니콜: 페이몬에 대해"),
+    mediaHtml + `<h1>인물 관계</h1>` + goldName("니콜: 여행자에 대해")
+  );
+  const lore = view.rows.find((row) => String(row.id) === "35");
+  assert.ok(lore, "lore module row must exist");
+  const media = (lore.editRows || []).find((row) => row.rule?.id === "media-module");
+  assert.equal(media, undefined, `no media gain expected: ${JSON.stringify(lore.editRows)}`);
+  assert.equal(lore.suggested, 0);
+});

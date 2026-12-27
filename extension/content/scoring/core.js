@@ -1434,11 +1434,27 @@
       return bold.replace(/\s+/g, "") === clean(paragraph).replace(/\s+/g, "");
     };
 
+    const newMediaEntry = (title = "") => ({
+      image: false,
+      date: false,
+      textLength: 0,
+      link: false,
+      posts: 0,
+      title,
+      postIds: []
+    });
+    const byPostId = (a, b) => {
+      const na = Number(a);
+      const nb = Number(b);
+      return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(a).localeCompare(String(b));
+    };
+
     let relationships = 0;
     let questDescriptions = 0;
     let questIncomplete = 0;
     let mediaRich = 0;
     let mediaLink = 0;
+    let mediaBanners = [];
     let kind = "relationships";
     let unknown = null;
     let quest = null;
@@ -1466,7 +1482,16 @@
       if (media) {
         for (const entry of media.entries) {
           if (entry.image && entry.date && (entry.textLength > 0 || entry.link)) mediaRich += 1;
-          else if (entry.link) mediaLink += Math.max(1, entry.posts || 0);
+          else if (entry.link) {
+            mediaLink += Math.max(1, entry.posts || 0);
+            if (!entry.image && !entry.date && !entry.textLength) {
+              const ids = [...(entry.postIds || [])].sort(byPostId);
+              mediaBanners.push({
+                signature: `${entry.title || ""}|${ids.join(",")}`,
+                posts: Math.max(1, entry.posts || 0)
+              });
+            }
+          }
         }
       }
       if (unknown && unknown.content) flagUnrecognizedSection(CHARACTER_LORE_FAMILY, unknown.title, moduleTitle);
@@ -1516,7 +1541,7 @@
               quest.pendingCell = null;
             }
           } else if (media) {
-            media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
+            media.entries.push(newMediaEntry(title));
           } else if (kind === "relationships" && RELATIONSHIP_NAME_HEADING.test(title)) {
             relationships += 1;
           }
@@ -1544,20 +1569,20 @@
             }
           }
           if (media) {
-            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
+            if (!media.entries.length) media.entries.push(newMediaEntry());
             media.entries[media.entries.length - 1].image = true;
           }
         }
         if (node.tagName === "CUSTOM-POST" && media) {
-          if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
+          if (!media.entries.length) media.entries.push(newMediaEntry());
           const entry = media.entries[media.entries.length - 1];
           entry.link = true;
-          entry.posts += Math.max(
-            1,
-            String(node.getAttribute("posts") || "")
-              .split(",")
-              .filter((id) => id.trim()).length
-          );
+          const ids = String(node.getAttribute("posts") || "")
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean);
+          entry.posts += Math.max(1, ids.length);
+          entry.postIds.push(...ids);
         }
         if (node.tagName === "P" && clean(node) && !node.querySelector(ENTRY_SELECTOR)) {
           const text = clean(node);
@@ -1565,7 +1590,7 @@
             quest.entries[quest.entries.length - 1].textLength += text.length;
           }
           if (media) {
-            if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
+            if (!media.entries.length) media.entries.push(newMediaEntry());
             const entry = media.entries[media.entries.length - 1];
             if (MEDIA_DATE.test(text) || LORE_MEDIA_DATE.test(text)) entry.date = true;
             const withoutDate = text.replace(MEDIA_DATE, "").replace(LORE_MEDIA_DATE, "").replace(/\s+/g, " ").trim();
@@ -1584,7 +1609,7 @@
       const parent = node.parentElement;
       if (!parent || parent.closest(HEADINGS)) continue;
       if (media) {
-        if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
+        if (!media.entries.length) media.entries.push(newMediaEntry());
         const entry = media.entries[media.entries.length - 1];
         if (MEDIA_DATE.test(node.nodeValue) || LORE_MEDIA_DATE.test(node.nodeValue)) entry.date = true;
       }
@@ -1594,7 +1619,7 @@
       inGold = gold;
     }
     finishSection();
-    return { relationships, questDescriptions, questIncomplete, mediaRich, mediaLink };
+    return { relationships, questDescriptions, questIncomplete, mediaRich, mediaLink, mediaBanners };
   }
 
   const ENTRY_SELECTOR = "custom-entry, .custom-entry-wrapper";
@@ -4355,7 +4380,8 @@
         key: `${module.key}|media-module`,
         quantity: totals.quantity,
         reward: totals.reward,
-        localization: totals.localization
+        localization: totals.localization,
+        mediaBanners: lore.mediaBanners || []
       });
     }
     return rows;
@@ -5489,7 +5515,8 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
     {
       name: "Character Archive lore",
       claims: (menu, module) => menu === "Character Archive" && isCharacterLoreModule(module),
-      summarize: (module, element, quiet) => characterLoreSummary(module, element, quiet)
+      summarize: (module, element, quiet) => characterLoreSummary(module, element, quiet),
+      adjustGain: loreMediaBannerGainRows
     },
     {
       name: "Geography Properties",
@@ -5551,21 +5578,66 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       rule: row.rule,
       quantity: row.quantity,
       reward: row.reward,
-      localization: row.localization
+      localization: row.localization,
+      mediaBanners: row.mediaBanners || []
     }));
   }
 
-  function markupEditRows(module, base, keyPrefix, summarize, context = {}, sectionBase = false) {
+  function loreMediaBannerGainRows(now, old, rows, keyPrefix) {
+    const bannersOf = (list) => {
+      const segments = [];
+      for (const row of list || []) segments.push(...(row.mediaBanners || []));
+      return segments;
+    };
+    const oldCounts = new Map();
+    for (const segment of bannersOf(old)) {
+      oldCounts.set(segment.signature, (oldCounts.get(segment.signature) || 0) + 1);
+    }
+    let grossPosts = 0;
+    for (const segment of bannersOf(now)) {
+      const count = oldCounts.get(segment.signature) || 0;
+      if (count > 0) oldCounts.set(segment.signature, count - 1);
+      else grossPosts += Math.max(1, segment.posts || 0);
+    }
+    if (!grossPosts) return;
+    const link = rateFor("media.link");
+    const reward = grossPosts * link.reward;
+    const localization = grossPosts * link.localization;
+    const row = rows.find((item) => item.rule && item.rule.id === "media-module");
+    if (row) {
+      row.quantity = (row.quantity || 0) + grossPosts;
+      row.reward = { min: row.reward.min + reward, max: row.reward.max + reward };
+      row.localization = {
+        min: row.localization.min + localization,
+        max: row.localization.max + localization
+      };
+      return;
+    }
+    rows.push({
+      rule: mediaModuleRule(),
+      group: "media-module",
+      order: rows.reduce((max, item) => Math.max(max, item.order || 0), -1) + 1,
+      key: `${keyPrefix}|media-module`,
+      quantity: grossPosts,
+      reward: { min: reward, max: reward },
+      localization: { min: localization, max: localization }
+    });
+  }
+
+  function markupEditRows(module, base, keyPrefix, summarize, context = {}, sectionBase = false, adjustGain = null) {
     const now = summarize(module, module.element, false, context);
     let oldElement = null;
     let old;
+    let hadOld = false;
     if (!contentHasData(base.content)) old = [];
     else if (base.element) {
       oldElement = base.element;
       old = summarize(module, oldElement, true, context);
+      hadOld = true;
     } else return null;
     if (now == null) return null;
     const rows = gainRows(now, old, keyPrefix);
+    if (hadOld && adjustGain) adjustGain(now, old, rows, keyPrefix);
     if (sectionBase && isContainerModule(module)) {
       rows.push(...sectionBaseRows(module, oldElement, now, rows, keyPrefix));
     }
@@ -5648,7 +5720,15 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
   function editRowsFromMarkup(menu, module, base, keyPrefix, context = {}) {
     const scorer = markupScorerFor(menu, module);
     if (!scorer) return null;
-    return markupEditRows(module, base, keyPrefix, scorer.summarize, context, Boolean(scorer.sectionBase));
+    return markupEditRows(
+      module,
+      base,
+      keyPrefix,
+      scorer.summarize,
+      context,
+      Boolean(scorer.sectionBase),
+      scorer.adjustGain || null
+    );
   }
 
   function moduleAtContent(module, content) {
