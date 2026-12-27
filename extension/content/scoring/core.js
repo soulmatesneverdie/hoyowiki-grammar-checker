@@ -1419,6 +1419,7 @@
     const HEADINGS = "h1,h2,h3,h4,h5,h6";
     const clean = (node) => String((node && node.textContent) || "").replace(/\s+/g, " ").trim();
     const levelOf = (heading) => Number(heading.tagName[1]);
+    const cellOf = (node) => (node && node.closest ? node.closest("td, th") : null);
     const headings = [...doc.body.querySelectorAll(HEADINGS)].filter((heading) => clean(heading));
     const top = headings.length ? Math.min(...headings.map(levelOf)) : 0;
     const isGoldBold = (element) => {
@@ -1494,15 +1495,25 @@
               kind = "";
               unknown = { title, content: false };
             }
-            if (kind === "quests") quest = { entries: [], items: [], pendingImage: false };
+            if (kind === "quests") quest = { entries: [], items: [], pendingImage: false, pendingCell: null };
             if (kind === "media") media = { entries: [] };
           } else if (quest) {
             const last = quest.entries[quest.entries.length - 1];
+            const cell = cellOf(node);
             if (last && !last.card && last.level < levelOf(node)) {
               last.level = levelOf(node);
+              if (last.image && last.imageCell !== cell) last.image = false;
             } else {
-              quest.entries.push({ card: false, image: quest.pendingImage, textLength: 0, level: levelOf(node) });
+              const image = quest.pendingImage && quest.pendingCell === cell;
+              quest.entries.push({
+                card: false,
+                image,
+                imageCell: image ? quest.pendingCell : undefined,
+                textLength: 0,
+                level: levelOf(node)
+              });
               quest.pendingImage = false;
+              quest.pendingCell = null;
             }
           } else if (media) {
             media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
@@ -1524,8 +1535,13 @@
         ) {
           if (quest) {
             const entry = quest.entries[quest.entries.length - 1];
-            if (entry && !entry.card) entry.image = true;
-            else quest.pendingImage = true;
+            if (entry && !entry.card) {
+              entry.image = true;
+              if (entry.imageCell === undefined) entry.imageCell = cellOf(node);
+            } else {
+              quest.pendingImage = true;
+              quest.pendingCell = cellOf(node);
+            }
           }
           if (media) {
             if (!media.entries.length) media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });

@@ -276,3 +276,64 @@ test("ko-kr Nicole heading-named relationships count beside gold paragraph names
   assert.equal(row.locMin, 100);
   assert.equal(row.locMax, 100);
 });
+
+const actBlock = (name, entryName, subquests) =>
+  `<h3><strong>${name}</strong></h3>` +
+  `<p><custom-entry name="${entryName}" menuid="28"></custom-entry></p>` +
+  `<p>${name} 설명 문장입니다.</p>` +
+  `<ol>${subquests.map((subquest) => `<li>${subquest}</li>`).join("")}</ol>`;
+
+test("ko-kr Nicole shared intro image does not make the first quest act full", () => {
+  const html =
+    `<h1>관련 임무</h1><h2>마신 임무</h2>` +
+    `<table><tbody>` +
+    `<tr><td><p><custom-image url="https://example.com/shared.png"></custom-image></p>` +
+    `<p>공월의 노래 소개 문단 텍스트입니다.</p></td></tr>` +
+    `<tr><td>` +
+    actBlock("공월의 노래 제5막", "달밤의 서사시", ["하위 임무 일", "하위 임무 이"]) +
+    actBlock("제6막", "안단테", ["하위 임무 일", "하위 임무 이", "하위 임무 삼"]) +
+    `</td></tr>` +
+    `<tr><td>${actBlock("제7막", "세 번째 달", ["하위 임무 일"])}</td></tr>` +
+    `<tr><td>${actBlock("제8막", "네 번째 달", ["하위 임무 일"])}` +
+    `<p>주요 등장 인물</p><p><custom-entry name="니콜" menuid="2"></custom-entry></p></td></tr>` +
+    `</tbody></table>`;
+  const snapshot = scoreWhole(html);
+  const full = snapshot.rows.find((item) => item.ruleId === "char-quest-description");
+  assert.equal(full, undefined, `no full quest row expected: ${JSON.stringify(snapshot.rows)}`);
+  const incomplete = snapshot.rows.find((item) => item.ruleId === "char-quest-description-incomplete");
+  assert.ok(incomplete, `incomplete quest row expected: ${JSON.stringify(snapshot.rows)}`);
+  assert.equal(incomplete.qty, 4);
+  assert.equal(incomplete.min, 80);
+  assert.equal(incomplete.max, 80);
+  assert.equal(incomplete.locMin, 40);
+  assert.equal(incomplete.locMax, 40);
+});
+
+test("ko-kr Alhaitham-shaped per-act images in the heading cell keep full quest entries", () => {
+  const html =
+    `<h1>관련 임무</h1><h2>마신 임무</h2>` +
+    `<table><tbody>` +
+    `<tr><td><p><custom-image url="https://example.com/act2.png"></custom-image></p>` +
+    actBlock("제3장 제2막", "여명을 밝히는 천 송이 장미", []) +
+    `</td></tr>` +
+    `<tr><td><p><custom-image url="https://example.com/act3.png"></custom-image></p>` +
+    actBlock("제3장 제3막", "미몽과 허상 그리고 기만", []) +
+    actBlock("제3장 제4막", "적토의 왕과 세 순례자", []) +
+    `</td></tr>` +
+    `</tbody></table>`;
+  const snapshot = scoreWhole(html);
+  const full = snapshot.rows.find((item) => item.ruleId === "char-quest-description");
+  assert.ok(full, `full quest row expected: ${JSON.stringify(snapshot.rows)}`);
+  assert.equal(full.qty, 2);
+  assert.equal(full.min, 160);
+  assert.equal(full.max, 160);
+  assert.equal(full.locMin, 120);
+  assert.equal(full.locMax, 120);
+  const incomplete = snapshot.rows.find((item) => item.ruleId === "char-quest-description-incomplete");
+  assert.ok(incomplete, `incomplete quest row expected: ${JSON.stringify(snapshot.rows)}`);
+  assert.equal(incomplete.qty, 1);
+  assert.equal(incomplete.min, 20);
+  assert.equal(incomplete.max, 20);
+  assert.equal(incomplete.locMin, 10);
+  assert.equal(incomplete.locMax, 10);
+});
