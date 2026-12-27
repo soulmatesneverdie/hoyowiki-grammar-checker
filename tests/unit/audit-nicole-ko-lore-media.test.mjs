@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coreWindow, rulesFor } from "../helpers/core-node.mjs";
+import { coreWindow, rulesFor, scoreArticleView } from "../helpers/core-node.mjs";
 
 const ENTRY_ID = "10622";
 
@@ -207,4 +207,72 @@ test("ko-kr Nicole published Additional records count birthday and image-link re
   assert.equal(content.additionalEntries, 4);
   assert.equal(content.birthdayEntries, 2);
   assert.equal(content.additionalMediaEntries, 3);
+});
+
+function lorePage(html) {
+  return {
+    id: ENTRY_ID,
+    name: "니콜",
+    desc: "<p>설명입니다.</p>",
+    version: "2",
+    menu_name: "캐릭터 도감",
+    modules: [
+      {
+        id: "35",
+        name: "배경",
+        components: [{ component_id: "customize", data: JSON.stringify({ data: html }) }]
+      }
+    ]
+  };
+}
+
+function englishLorePage() {
+  return {
+    id: ENTRY_ID,
+    name: "Nicole",
+    desc: "<p>Description.</p>",
+    version: "2",
+    menu_name: "Character Archive",
+    modules: [
+      {
+        id: "35",
+        name: "Lore",
+        components: [{ component_id: "customize", data: JSON.stringify({ data: "" }) }]
+      }
+    ]
+  };
+}
+
+function scoreWhole(html) {
+  return scoreArticleView({
+    id: ENTRY_ID,
+    lang: "ko-kr",
+    apis: {
+      "ko-kr": { data: { page: lorePage(html) } },
+      "en-us": { data: { page: englishLorePage() } }
+    }
+  }).snapshot;
+}
+
+const goldName = (text) =>
+  `<p><strong><span style="color: rgb(255, 214, 128)">${text}</span></strong></p><p>관계 설명 문장입니다.</p>`;
+
+test("ko-kr Nicole heading-named relationships count beside gold paragraph names", () => {
+  const html =
+    `<h1>인물 관계</h1>` +
+    `<h3>개요</h3><p>개요 설명 문장입니다.</p>` +
+    goldName("니콜: 앨리스에 대해·만남") +
+    goldName("니콜: 두린에 대해") +
+    goldName("니콜: 페이몬에 대해") +
+    `<h3>캐릭터 음성</h3>` +
+    `<h3>니콜: 캐릭터 스토리5</h3><p>스토리 설명 문장입니다.</p>` +
+    `<h3>니콜: 「경계 통행권」</h3><p>통행권 설명 문장입니다.</p>`;
+  const snapshot = scoreWhole(html);
+  const row = snapshot.rows.find((item) => item.ruleId === "char-relationship");
+  assert.ok(row, `relationship row expected: ${JSON.stringify(snapshot.rows)}`);
+  assert.equal(row.qty, 5);
+  assert.equal(row.min, 200);
+  assert.equal(row.max, 200);
+  assert.equal(row.locMin, 100);
+  assert.equal(row.locMax, 100);
 });

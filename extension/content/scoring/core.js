@@ -1402,6 +1402,8 @@
 
   const LORE_MEDIA_DATE = /\b\d{4}[./-]\d{1,2}[./-]\d{1,2}\b/;
 
+  const RELATIONSHIP_NAME_HEADING = /^[^:：.!?。；;]{1,30}(?::\s+|：\s*)\S/;
+
   function isGoldColour(colour) {
     const match = String(colour || "").match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
     let rgb = match ? match.slice(1, 4).map(Number) : null;
@@ -1504,6 +1506,8 @@
             }
           } else if (media) {
             media.entries.push({ image: false, date: false, textLength: 0, link: false, posts: 0 });
+          } else if (kind === "relationships" && RELATIONSHIP_NAME_HEADING.test(title)) {
+            relationships += 1;
           }
           continue;
         }
