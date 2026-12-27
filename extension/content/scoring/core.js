@@ -2409,13 +2409,16 @@
         (current.additionalEntries || 0) - (previous.additionalEntries || 0)
       );
       if (!added) return [];
-      const addedBirthday = Math.min(
+      const addedMedia = Math.min(
         added,
-        Math.max(0, (current.birthdayEntries || 0) - (previous.birthdayEntries || 0))
+        Math.max(
+          0,
+          (current.additionalMediaEntries || 0) - (previous.additionalMediaEntries || 0)
+        )
       );
       const rows = [];
-      if (addedBirthday) {
-        const media = mediaTotals(addedBirthday, 0);
+      if (addedMedia) {
+        const media = mediaTotals(addedMedia, 0);
         rows.push({
           rule: mediaModuleRule(),
           key: `${module.key}|media-module`,
@@ -2424,7 +2427,7 @@
           localization: media.localization
         });
       }
-      const addedOther = added - addedBirthday;
+      const addedOther = added - addedMedia;
       if (addedOther) {
         const row = sheetFlatRow(
           module,
@@ -3008,6 +3011,7 @@
       mentionRows: 0,
       additionalEntries: 0,
       birthdayEntries: 0,
+      additionalMediaEntries: 0,
       talentScaling: 0,
       mediaRich: 0,
       mediaLink: 0,
@@ -5648,6 +5652,7 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       linkedTables: value.linkedTables || 0,
       additionalEntries: value.additionalEntries || undefined,
       birthdayEntries: value.birthdayEntries || 0,
+      additionalMediaEntries: value.additionalMediaEntries || 0,
       talentScaling: value.talentScaling || 0,
       mentionRows: value.mentionRows || 0,
       recommendations: value.recommendations || null,
@@ -7406,12 +7411,19 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
         if (component.component_id === "textual_research") {
           content.additionalEntries = 0;
           content.birthdayEntries = 0;
+          content.additionalMediaEntries = 0;
           for (const item of payload.list) {
             const title = plainText(item.title || item.name || "");
-            const desc = plainText(item.desc || item.text || item.content || "");
+            const rawDesc = String(item.desc || item.text || item.content || "");
+            const desc = plainText(rawDesc);
             if (!title && !desc && !item.img) continue;
             content.additionalEntries += 1;
-            if (isBirthdayEntryTitle(title)) content.birthdayEntries += 1;
+            const birthday = isBirthdayEntryTitle(title);
+            if (birthday) content.birthdayEntries += 1;
+            const hasLink = /<custom-post/i.test(rawDesc) || /https?:\/\//.test(rawDesc);
+            if (birthday || (item.img && String(item.img).trim() && hasLink)) {
+              content.additionalMediaEntries += 1;
+            }
             content.items.push({ key: title, value: desc });
             if (title) textParts.push(title);
             if (desc) {
@@ -7645,6 +7657,7 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
       mentionRows: moduleContent.mentionRows || 0,
       additionalEntries: moduleContent.additionalEntries || 0,
       birthdayEntries: moduleContent.birthdayEntries || 0,
+      additionalMediaEntries: moduleContent.additionalMediaEntries || 0,
       talentScaling: moduleContent.talentScaling || 0,
       recommendations: moduleContent.recommendations || null,
       skills: apiModule && (apiModule.components || []).some((item) => item.component_id === "talent")
