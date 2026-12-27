@@ -532,6 +532,7 @@
     "toko": "shop",
     "kerajinan": "crafting",
     "lokasi": "location",
+    "rekomendasi artefak dan senjata": "Weapon and Artifact Recommendations",
     "đặc tính": "properties",
     "địa điểm bắt đầu": "starting location",
     "mục tiêu nhiệm vụ": "quest objectives",
@@ -1626,9 +1627,9 @@
   }
 
   const RECOMMENDATION_BLOCKS = [
-    ["talent", /обзор талантов|talent overview|panoramica dei talenti|tổng quan thiên phú|nivel y talentos/],
-    ["artifact", /артефакт|artifact|artefact|artefat|manufatt|thánh di vật|성유물/],
-    ["weapon", /оруж|weapon|\barmi\b|\barmas\b|vũ khí|무기/],
+    ["talent", /обзор талантов|talent overview|panoramica dei talenti|tổng quan thiên phú|nivel y talentos|ringkasan talent/],
+    ["artifact", /артефакт|artifact|artefact|artefat|artefak|manufatt|thánh di vật|성유물/],
+    ["weapon", /оруж|weapon|\barmi\b|\barmas\b|senjata|vũ khí|무기/],
     ["team", /отряд|рекомендации по персонажам|team|đội hình|equipo|\btimes\b|조합/]
   ];
 
@@ -3843,7 +3844,7 @@
   }
 
   function isRecommendationsModule(module) {
-    return /рекомендац|recommend|추천/i.test(String(module.titleEn || module.title || ""));
+    return /рекомендац|recommend|rekomendasi|추천/i.test(String(module.titleEn || module.title || ""));
   }
 
   function isRecommendedCharactersModule(module) {
