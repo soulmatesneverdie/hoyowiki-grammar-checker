@@ -92,6 +92,36 @@ test("unchanged artifact Set with reordered payload keys earns nothing in editor
   assert.equal(view.totalMin, 0, `unchanged Set must pay 0 in editor delta, got ${view.totalMin}`);
 });
 
+test("unchanged artifact Set with tiptap-wrapped descriptions earns nothing in editor delta", () => {
+  const published = artifactPage(PIECES);
+  const draftPieces = structuredClone(PIECES);
+  for (const piece of Object.values(draftPieces)) {
+    piece.desc = `<p>${piece.desc}</p>`;
+  }
+  const draft = artifactPage(reversedPayload(draftPieces));
+  const view = scoreEditor(draft, published);
+  const setModule = view.modules.find((item) => String(item.module.id) === "15");
+  const setRows = setModule ? setModule.rows : [];
+  assert.equal(setRows.length, 0, `tiptap-wrapped Set must have no reward rows: ${JSON.stringify(setRows)}`);
+  assert.equal(view.totalMin, 0, `tiptap-wrapped Set must pay 0 in editor delta, got ${view.totalMin}`);
+});
+
+test("unchanged artifact Set with padded string values earns nothing in editor delta", () => {
+  const published = artifactPage(PIECES);
+  const padded = structuredClone(PIECES);
+  for (const piece of Object.values(padded)) {
+    piece.title = `  ${piece.title} `;
+    piece.position = ` ${piece.position}  `;
+    piece.desc = `  ${piece.desc} \n`;
+  }
+  const draft = artifactPage(padded);
+  const view = scoreEditor(draft, published);
+  const setModule = view.modules.find((item) => String(item.module.id) === "15");
+  const setRows = setModule ? setModule.rows : [];
+  assert.equal(setRows.length, 0, `padded Set must have no reward rows: ${JSON.stringify(setRows)}`);
+  assert.equal(view.totalMin, 0, `padded Set must pay 0 in editor delta, got ${view.totalMin}`);
+});
+
 test("changed artifact Set description still earns the base edit reward", () => {
   const published = artifactPage(PIECES);
   const changed = structuredClone(PIECES);

@@ -7431,7 +7431,7 @@ decidedRow(module, descriptionRate, "dressing-description", "Description", 1)
           return canonicalData(JSON.parse(embedded[1]));
         } catch {}
       }
-      return value;
+      return plainText(value);
     }
     if (typeof value === "number" || typeof value === "boolean") return String(value);
     if (Array.isArray(value)) {
