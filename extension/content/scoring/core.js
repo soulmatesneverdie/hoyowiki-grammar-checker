@@ -698,6 +698,7 @@
     "autres informations": "additional information",
     "autre source": "other ways",
     "synthèse": "transmutation",
+    "teintures": "transmutation",
     "packs": "bundle",
     "matériaux liés": "related items",
     "matériaux de synthèse": "related materials",

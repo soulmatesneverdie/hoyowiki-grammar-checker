@@ -7,6 +7,9 @@ const ENTRY_ID = "2684";
 function table(rowText) {
   return `<table><tbody><tr><td><p>${rowText}</p></td></tr></tbody></table>`;
 }
+function conversionTable() {
+  return "<table><tbody><tr><th>Produit</th><th>Matériaux de conversion</th></tr><tr><td><p>Teinture.</p></td><td><p>Matériau.</p></td></tr></tbody></table>";
+}
 function resourcePage(modules) {
   return {
     id: ENTRY_ID,
@@ -35,6 +38,9 @@ const USAGE_HTML =
 const OTHER_HTML = "<h3>Matériaux liés</h3>" + table("Matériaux.");
 const BUTIN_HTML = "<h3>Butin de</h3>" + table("Butin.");
 const TALENT_HTML = "<h3>Élévation d'aptitudes</h3>" + table("Élévation d'aptitudes.");
+const TEINTURES_HTML =
+  "<h3>Préparation</h3>" + table("Plat.") +
+  "<h3>Teintures</h3>" + conversionTable();
 
 const DEFAULT_SCORES = [
   { type: "FirstTimeEditing", score: "0", min_score: "20", max_score: "500" },
@@ -44,7 +50,7 @@ const DEFAULT_SCORES = [
   { type: "AddNewContent", score: "0", min_score: "10", max_score: "500" }
 ];
 
-function frResourceAudit({ sourceHtml, usageHtml, otherHtml }) {
+function frResourceAudit({ sourceHtml, usageHtml, otherHtml, filterId = null }) {
   const { core } = coreWindow("fr-fr");
   const rules = rulesFor(core, {});
   const newPage = resourcePage([
@@ -57,6 +63,17 @@ function frResourceAudit({ sourceHtml, usageHtml, otherHtml }) {
     customizeModule("10145", "", ""),
     customizeModule("10146", "", "")
   ]);
+  if (filterId) {
+    const filterValues = {
+      resource_type: {
+        key: null,
+        value_types: [{ id: filterId, value: "Ingrédient" }],
+        values: []
+      }
+    };
+    newPage.filter_values = filterValues;
+    oldPage.filter_values = filterValues;
+  }
   const englishPage = {
     id: ENTRY_ID,
     name: "Guide to Admonition",
@@ -128,5 +145,41 @@ test("fr-fr resource sections Butin de and Élévation d'aptitudes are scored", 
   const byId = new Map(view.rows.map((row) => [String(row.id), row]));
   assert.equal(byId.get("41")?.suggested, 20);
   assert.equal(byId.get("10145")?.suggested, 20);
+  assert.equal((view.sectionFlags || []).length, 0);
+});
+
+test("fr-fr resource sections Préparation and Teintures are scored", () => {
+  const view = frResourceAudit({
+    sourceHtml: "",
+    usageHtml: TEINTURES_HTML,
+    otherHtml: "",
+    filterId: "4217"
+  });
+  const mod = view.rows.find((row) => String(row.id) === "10145");
+  assert.ok(mod, "module 10145 row must exist");
+  assert.equal(mod.suggested, 30);
+  assert.equal(mod.localization, 20);
+  assert.equal(view.total, 30);
+  assert.equal(mod.editRows?.length, 2);
+  assert.equal(mod.editRows[0].rule?.id, "resource-cooking-ingredient-0");
+  assert.equal(mod.editRows[0].rule?.sections?.[0], "Cooking (1 tables)");
+  assert.equal(mod.editRows[0].quantity, 1);
+  assert.equal(mod.editRows[0].reward?.min, 10);
+  assert.equal(mod.editRows[0].reward?.max, 10);
+  assert.equal(mod.editRows[0].localization?.min, 10);
+  assert.equal(mod.editRows[0].localization?.max, 10);
+  assert.equal(mod.editRows[1].rule?.id, "resource-transmute-1");
+  assert.equal(mod.editRows[1].rule?.sections?.[0], "Transmutation");
+  assert.equal(mod.editRows[1].quantity, 1);
+  assert.equal(mod.editRows[1].reward?.min, 20);
+  assert.equal(mod.editRows[1].reward?.max, 20);
+  assert.equal(mod.editRows[1].localization?.min, 10);
+  assert.equal(mod.editRows[1].localization?.max, 10);
+  assert.equal(mod.editRows[1].rule?.reward?.variants?.[0]?.unit, "table");
+  assert.equal(mod.editRows[1].rule?.reward?.variants?.[0]?.min, 20);
+  assert.equal(mod.editRows[1].rule?.reward?.variants?.[0]?.max, 20);
+  assert.equal(mod.editRows[1].rule?.localization?.variants?.[0]?.unit, "table");
+  assert.equal(mod.editRows[1].rule?.localization?.variants?.[0]?.min, 10);
+  assert.equal(mod.editRows[1].rule?.localization?.variants?.[0]?.max, 10);
   assert.equal((view.sectionFlags || []).length, 0);
 });
